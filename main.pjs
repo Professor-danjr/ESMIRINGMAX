@@ -1,0 +1,11 @@
+$meta
+  title = ESMIRINGMAX — Movies, Shows & Vertical Shorts HD
+  description = Manood ng FREE Vivamax Movies, Pinoy Shows, at 9:16 Vertical Shorts HD.
+  image = https://bibamax.ph/img/assets/icon.webp
+
+superFetch = {import:super-fetch-plugin}
+
+siteBase = https://bibamax.ph
+
+output
+  ESMIRINGMAX ready. Open the page to browse.
