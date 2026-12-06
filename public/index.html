@@ -1,0 +1,60 @@
+<link rel="stylesheet" href="src/bx-base.css">
+<style>
+body{text-align:left;padding-bottom:70px}
+body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp')!important}
+.bx-load{display:flex;flex-direction:column;align-items:center;gap:12px;padding:60px 20px;color:var(--mut)}
+.bx-spin{width:38px;height:38px;border-radius:50%;border:3px solid rgba(255,255,255,.18);border-top-color:var(--acc2);animation:bxSp .8s linear infinite}
+@keyframes bxSp{to{transform:rotate(360deg)}}
+.bx-err{background:var(--bg2);border:1px solid var(--line);border-radius:8px;padding:18px;margin:16px 0}
+.bx-note .mut,.mut{color:var(--mut);font-size:12.5px}
+.bx-warn{background:#3b1d1d;border:1px solid #7f2d2d;color:#ffd7d7;padding:10px 12px;border-radius:6px;font-size:13px}
+.bx-brand-txt{font-weight:900;letter-spacing:.05em;font-size:18px;color:#fff;white-space:nowrap}
+.bx-brand-txt b{color:var(--acc2)}
+@media(max-width:420px){.bx-brand-txt{font-size:16px;letter-spacing:.04em}}
+.bnav{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;background:var(--bnav-bg);border-top:1px solid var(--line);backdrop-filter:blur(10px);padding-bottom:env(safe-area-inset-bottom)}
+.bnav a{flex:1;text-align:center;padding:9px 2px 8px;font-size:10.5px;font-weight:700;color:var(--mut)}
+.bnav a.on{color:var(--acc2)}
+.bnav span{display:block;font-size:17px}
+@media(min-width:900px){.bnav{display:none}body{padding-bottom:0}}
+#bxView{min-height:60vh}
+.src-btn{text-decoration:none}
+</style>
+<header class="top"><div class="wrap hd">
+<a class="brand" href="#/" aria-label="Esmiringmax Home"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span></a>
+<nav class="nav" aria-label="Primary">
+<a href="#/" data-nav="/">Home</a>
+<a href="#/movies/" data-nav="/movies/">Movies</a>
+<a href="#/shows/" data-nav="/shows/">Shows</a>
+<a href="#/shorts/" data-nav="/shorts/">Shorts</a>
+<a href="#/scenes/" data-nav="/scenes/">Scenes</a>
+<a href="#/cast/" data-nav="/cast/">Cast</a>
+</nav>
+<div class="sf-wrap" data-search-wrap id="bxSearchWrap">
+<form class="sf" onsubmit="return false"><input id="bxSearchIn" type="search" placeholder="Search movies, shows, shorts, cast…" autocomplete="off" aria-label="Search"><button type="submit" aria-label="Search">⌕</button></form>
+<div class="sf-dd" id="bxSearchDd"></div>
+</div>
+<div class="hd-acc">
+<div class="bx-tsw" role="group" aria-label="Theme">
+<button type="button" data-set-theme="ocean" title="Ocean"></button>
+<button type="button" data-set-theme="ember" title="Ember"></button>
+<button type="button" data-set-theme="light" title="Light"></button>
+</div>
+<button type="button" class="mob-sbtn" id="bxMobSearchBtn" aria-label="Search">⌕</button>
+<a class="hd-app-pill" href="#/app/">App</a>
+</div>
+</div>
+<div class="mob-srch" id="bxMobSearch"><div class="sf-wrap" data-search-wrap><form class="sf" onsubmit="return false"><input type="search" id="bxMobIn" placeholder="Hanapin movie, show, short…" autocomplete="off"><button type="submit">⌕</button></form></div></div>
+</header>
+<main id="main" class="wrap wide"><div id="bxView"></div>
+</main>
+<nav class="bnav">
+<a href="#/" data-nav="/"><span>🏠</span>Home</a>
+<a href="#/movies/" data-nav="/movies/"><span>🎬</span>Movies</a>
+<a href="#/shorts/" data-nav="/shorts/"><span>📱</span>Shorts</a>
+<a href="#/scenes/" data-nav="/scenes/"><span>🔥</span>Scenes</a>
+<a href="#/cast/" data-nav="/cast/"><span>⭐</span>Cast</a>
+</nav>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.light.min.js"></script>
+<script src="src/stack-config.js"></script>
+<script src="src/backend.js"></script>
+<script src="src/app.js"></script>

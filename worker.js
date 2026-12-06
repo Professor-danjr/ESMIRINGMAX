@@ -1,0 +1,37 @@
+// ESMIRINGMAX Cloudflare Worker: static site + /proxy for bibamax.ph (CORS bypass)
+export default {
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    if (url.pathname === "/proxy") {
+      const target = url.searchParams.get("url") || "";
+      if (!target.startsWith("https://bibamax.ph/")) {
+        return new Response("bad url", { status: 400 });
+      }
+      try {
+        const r = await fetch(target, {
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Referer": "https://bibamax.ph/",
+            "Accept": "text/html,application/json,*/*"
+          }
+        });
+        const body = await r.arrayBuffer();
+        return new Response(body, {
+          status: r.status,
+          headers: {
+            "content-type": r.headers.get("content-type") || "text/html; charset=utf-8",
+            "cache-control": "public, max-age=120",
+            "access-control-allow-origin": "*"
+          }
+        });
+      } catch (e) {
+        return new Response("proxy fail", { status: 502 });
+      }
+    }
+    try {
+      return await env.ASSETS.fetch(request);
+    } catch (e) {
+      return new Response("not found", { status: 404 });
+    }
+  }
+};

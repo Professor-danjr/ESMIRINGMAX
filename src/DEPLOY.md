@@ -9,14 +9,14 @@ Core stack: Perchance Editor, GitHub, Cloudflare, Supabase, LiveKit Cloud, MGit,
 
 ## 2. GitHub (source + version control)
 1. Create repo, e.g. esmiringmax.
-2. Push this project: index.html, main.pjs, src/.
+2. Push this project: index.html, main.pjs, src/, functions/, worker.js, wrangler.toml, public/.
 3. Suggested .gitignore: scratch/, *.log.
 4. Mobile updates: use MGit app — clone repo, edit src/stack-config.js or src/app.js on phone, commit + push.
 
 ## 3. Cloudflare (hosting + auto deploy)
 Option A — Cloudflare Pages (recommended):
 1. Cloudflare Dashboard > Pages > Connect GitHub repo.
-2. Build command: (empty). Output directory: / (repo root, since index.html is at root).
+2. Build command (Workers static assets): mkdir -p public && cp index.html public/index.html && rm -rf public/src && cp -r src public/src && cp README.md public/README.md || true. Output directory: / (wrangler handles assets via wrangler.toml). Deploy command: npx wrangler deploy.
 3. Every git push auto-deploys. Custom domain in Pages > Custom domains.
 4. Correct spelling: Cloudflare (not Cloudfare).
 
