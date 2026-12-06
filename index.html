@@ -18,6 +18,14 @@ body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp'
 @media(min-width:900px){.bnav{display:none}body{padding-bottom:0}}
 #bxView{min-height:60vh}
 .src-btn{text-decoration:none}
+.esm-ad{margin:10px auto;max-width:100%;text-align:center;overflow:hidden}
+.esm-ad-tag{display:block;font-size:10px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin-bottom:4px}
+.esm-ad-body{display:flex;justify-content:center}
+.esm-ad-body ins,.esm-ad-body iframe,.esm-ad-body img{max-width:100%}
+#esmSticky{position:fixed;left:0;right:0;bottom:56px;z-index:95;background:var(--bnav-bg);border-top:1px solid var(--line);padding:16px 8px 8px;text-align:center;backdrop-filter:blur(10px)}
+#esmStickyX{position:absolute;top:0;right:6px;border:0;background:none;color:var(--mut);font-size:12px;padding:4px 8px;cursor:pointer}
+body.has-sticky{padding-bottom:190px}
+@media(min-width:900px){body.has-sticky{padding-bottom:130px}#esmSticky{bottom:0}}
 </style>
 <header class="top"><div class="wrap hd">
 <a class="brand" href="#/" aria-label="Esmiringmax Home"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span></a>
@@ -57,4 +65,5 @@ body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp'
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.light.min.js"></script>
 <script src="src/stack-config.js"></script>
 <script src="src/backend.js"></script>
+<script src="src/ads.js"></script>
 <script src="src/app.js"></script>

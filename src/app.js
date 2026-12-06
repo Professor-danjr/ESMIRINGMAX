@@ -104,6 +104,7 @@ function renderWatchWatch(doc,path,watch){
     '<div class="src-bar" id="bxSrcBar"><span class="src-lbl">Server:</span></div>'+
     '<div class="bx-note" id="bxNote"></div>'+
     '</div></div></section>'+
+    (window.ESM_Ads?ESM_Ads.slot("player"):"")+
     '<section class="bx-whead"><div class="bx-whead-top">'+h1+'</div>'+wmeta+
     '<div class="bx-mbar"><div class="bx-mbar-l"><span class="pill-stat" id="bxViews"></span></div><div class="bx-mbar-r"><button class="pill-btn" id="bxWl">+ Watchlist</button><button class="pill-btn" id="bxShare">Share</button></div></div></section>'+
     (syn||poster?'<section class="bx-about"><div class="bx-about-post"><img src="'+esc(poster)+'" alt="" loading="lazy"></div><div class="bx-about-main"><p class="synopsis">'+esc(syn||watch.title)+'</p></div></div></section>':"")+
@@ -169,7 +170,7 @@ function renderMainDoc(doc,path){
   // Continue-watching rail on home
   let cw="";
   if(path==="/"||path==="/movies/"||!doc.querySelector("[data-player-box]")) cw=cwRailHtml();
-  viewEl().innerHTML = cw + main.innerHTML;
+  viewEl().innerHTML = (window.ESM_Ads?ESM_Ads.slot("top"):"") + cw + main.innerHTML;
   const c=document.getElementById("bxCwClear"); if(c) c.onclick=()=>{ cwWrite([]); route(); };
   // nav active
   $$(".nav a").forEach(a=>{ const h=a.getAttribute("href")||""; a.classList.toggle("on", ("#"+path)===h||(path==="/"&&h==="#/")); });
@@ -194,6 +195,7 @@ async function route(){
     } else {
       renderMainDoc(doc,path);
     }
+    try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   }catch(e){ if(t===navToken) errBox(path,e); }
 }
 async function routeSearch(full){

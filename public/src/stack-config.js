@@ -6,5 +6,12 @@ window.ESM_STACK = {
   SUPABASE_URL: "",              // e.g. "https://xyz.supabase.co"
   SUPABASE_ANON_KEY: "",         // public anon key (never service key)
   LIVEKIT_URL: "",               // e.g. "wss://your-project.livekit.cloud"
-  LIVEKIT_TOKEN_ENDPOINT: ""     // your token server, POST {room, identity} -> {token}
+  LIVEKIT_TOKEN_ENDPOINT: "",    // your token server, POST {room, identity} -> {token}
+  ADS: {
+    // Paste any ad-network code snippets here (AdSense, Adsterra, Monetag...).
+    // Empty string = that slot stays hidden.
+    top: "",       // banner under header, all pages (e.g. 320x100 responsive)
+    player: "",    // under the video player, watch pages
+    sticky: ""     // sticky bottom banner above bottom nav, all pages
+  }
 };
