@@ -1,3 +1,12 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ESMIRINGMAX — Movies, Shows &amp; Shorts</title>
+<meta name="description" content="ESMIRINGMAX — watch movies, shows and vertical shorts in HD.">
+<meta name="theme-color" content="#0b0e1a">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230b0e1a'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23ffffff' font-family='Arial' font-weight='bold'%3EE%3C/text%3E%3C/svg%3E">
 <link rel="stylesheet" href="src/bx-base.css">
 <style>
 body{text-align:left;padding-bottom:70px}
@@ -26,7 +35,20 @@ body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp'
 #esmStickyX{position:absolute;top:0;right:6px;border:0;background:none;color:var(--mut);font-size:12px;padding:4px 8px;cursor:pointer}
 body.has-sticky{padding-bottom:190px}
 @media(min-width:900px){body.has-sticky{padding-bottom:130px}#esmSticky{bottom:0}}
+.esm-cred-bg{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.esm-cred{width:min(300px,86vw);border-radius:16px;overflow:hidden;text-align:center;background:rgba(28,28,30,.86);color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;animation:credPop .25s ease}
+@keyframes credPop{from{transform:scale(.92);opacity:0}}
+[data-theme="light"] .esm-cred{background:rgba(249,249,249,.9);color:#111}
+.esm-cred h3{font-size:17px;font-weight:600;margin:0;padding:18px 16px 6px}
+.esm-cred p{font-size:13px;margin:0;padding:0 16px 14px;opacity:.85;line-height:1.5}
+.esm-cred button{display:block;width:100%;border:0;border-top:1px solid rgba(255,255,255,.15);background:none;color:#0A84FF;font-size:17px;padding:11px;cursor:pointer;font-weight:600;font-family:inherit}
+[data-theme="light"] .esm-cred button{border-top-color:rgba(0,0,0,.12)}
+.esm-cred button:active{background:rgba(127,127,127,.25)}
+.esm-cred button:disabled{color:#8E8E93;font-weight:400}
+[data-theme="light"] .esm-cred button:disabled{color:#AEAEB2}
 </style>
+</head>
+<body>
 <header class="top"><div class="wrap hd">
 <a class="brand" href="#/" aria-label="Esmiringmax Home"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span></a>
 <nav class="nav" aria-label="Primary">
@@ -66,4 +88,8 @@ body.has-sticky{padding-bottom:190px}
 <script src="src/stack-config.js"></script>
 <script src="src/backend.js"></script>
 <script src="src/ads.js"></script>
+<script src="src/credit.js"></script>
 <script src="src/app.js"></script>
+
+</body>
+</html>
