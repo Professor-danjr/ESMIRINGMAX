@@ -9,9 +9,9 @@ window.ESM_STACK = {
   LIVEKIT_TOKEN_ENDPOINT: "",    // your token server, POST {room, identity} -> {token}
   ADS: {
     // Paste any ad-network code snippets here (AdSense, Adsterra, Monetag...).
-    // Empty string = that slot stays hidden.
-    top: "",       // banner under header, all pages (e.g. 320x100 responsive)
-    player: "",    // under the video player, watch pages
-    sticky: ""     // sticky bottom banner above bottom nav, all pages
+    // Empty = that slot stays hidden. Backticks below let you paste code as-is.
+    top: ``,       // banner under header, all pages (e.g. 320x100 responsive)
+    player: ``,    // under the video player, watch pages
+    sticky: ``     // sticky bottom banner above bottom nav, all pages
   }
 };
