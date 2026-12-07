@@ -42,8 +42,8 @@ function fixMain(main){
   $$("img",main).forEach(img=>{ const s=img.getAttribute("src"); if(s&&s.startsWith("/")) img.src=BX+s; img.loading="lazy"; img.referrerPolicy="no-referrer"; });
   // links: internal -> hash
   $$("a",main).forEach(a=>{ if(a.target==="_blank") return; const h=a.getAttribute("href"); if(!h) return; if(h.startsWith("/")&&!h.startsWith("//")){ a.setAttribute("href","#"+h); } else if(h.startsWith(BX)){ const p=h.slice(BX.length)||"/"; if(!p.startsWith("/")) return; a.setAttribute("href","#"+p); } });
-  // remove ad scripts / promo / exo banners to keep layout clean
-  $$("script,ins,.bx-exo-banner,.bx-exo-native,.bx-promo-card",main).forEach(n=>n.remove());
+  // remove ad scripts / promo / exo banners to keep layout clean (spare our own .esm-ad slots)
+  $$("script,ins,.bx-exo-banner,.bx-exo-native,.bx-promo-card",main).forEach(n=>{ if(n.closest&&n.closest(".esm-ad")) return; n.remove(); });
   // fix backdrop style urls
   $$("[style]",main).forEach(el=>{ const st=el.getAttribute("style")||""; if(st.includes("url('/")) el.setAttribute("style",st.replaceAll("url('/","url('"+BX+"/")); });
   return main;
