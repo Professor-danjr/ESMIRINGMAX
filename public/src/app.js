@@ -70,6 +70,22 @@ function cwRailHtml(){
 }
 function fmtT(s){ s=Math.floor(s||0); const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60; return h?h+":"+String(m).padStart(2,"0")+":"+String(x).padStart(2,"0"):m+":"+String(x).padStart(2,"0"); }
 
+// ---------- In-app browser (Messenger/FB/IG/TikTok) helper ----------
+function inAppBrowser(){
+  try{ if(localStorage.getItem("esm_inapp_test")==="1") return true; }catch(e){}
+  const ua=navigator.userAgent||"";
+  return /FBAN|FBAV|FB_IAB|FB_PAGES|FBAN\/EMA|Instagram|Messenger|Line\/|TwitterAndroid|Twitter for iPhone|Pinterest|Snapchat|TikTok|Musical\.ly|WhatsApp|Viber|WeChat|MicroMessenger|MiuiBrowser/i.test(ua);
+}
+function inAppBanner(){
+  if(!inAppBrowser()) return "";
+  let u="";
+  try{ const x=new URL(location.href.split("#")[0]); u="intent://"+x.host+x.pathname+x.search+"#Intent;scheme=https;end"; }catch(e){}
+  return '<div class="bx-warn" id="esmIab">Nasa Messenger/Facebook browser ka — kung ayaw mag-play, tap <b>&bull;&bull;&bull;</b> sa taas &rarr; <b>Open in browser</b>'+(u?' o <a href="'+esc(u)+'"><b>buksan sa Chrome/browser</b></a>':"")+'. <button type="button" id="esmIabX" aria-label="Close">&times;</button></div>';
+}
+function wireInAppBanner(){
+  const ix=document.getElementById("esmIabX"); if(ix) ix.onclick=()=>{ const b=document.getElementById("esmIab"); if(b) b.remove(); };
+}
+
 // ---------- Player ----------
 let hlsInst=null, saveTimer=0;
 function destroyHls(){ if(hlsInst){ try{hlsInst.destroy();}catch{} hlsInst=null; } }
@@ -99,6 +115,7 @@ function renderWatchWatch(doc,path,watch){
   const poster = watch.poster;
   viewEl().innerHTML =
     '<nav class="bc"><a href="#/">Home</a><b>/</b><span>'+esc(watch.title)+'</span></nav>'+
+    inAppBanner()+
     '<section class="mplay"><div class="bx-theater"><div class="bx-theater-main">'+
     '<div class="player'+(isV?" vp":"")+'" id="bxStage"><button type="button" class="player-facade" id="bxFacade" style="background-image:url(\''+esc(poster)+'\')"><span class="play-circle"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="play-pill">Watch HD — tap to play</span></button></div>'+
     '<div class="src-bar" id="bxSrcBar"><span class="src-lbl">Server:</span></div>'+
@@ -110,6 +127,7 @@ function renderWatchWatch(doc,path,watch){
     (syn||poster?'<section class="bx-about"><div class="bx-about-post"><img src="'+esc(poster)+'" alt="" loading="lazy"></div><div class="bx-about-main"><p class="synopsis">'+esc(syn||watch.title)+'</p></div></div></section>':"")+
     (related||"");
   fixMain(viewEl());
+  wireInAppBanner();
   // wire watchlist/share
   const wl=document.getElementById("bxWl"); if(wl) wl.onclick=()=>{ wl.classList.toggle("saved"); wl.textContent=wl.classList.contains("saved")?"✓ Saved":"+ Watchlist"; };
   const sh=document.getElementById("bxShare"); if(sh) sh.onclick=()=>{ try{ navigator.clipboard.writeText(location.href); sh.textContent="Link copied!"; setTimeout(()=>sh.textContent="Share",1500);}catch{ sh.textContent=location.href; } };
