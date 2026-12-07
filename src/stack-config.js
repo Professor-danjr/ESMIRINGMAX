@@ -10,7 +10,7 @@ window.ESM_STACK = {
   ADS: {
     // Paste any ad-network code snippets here (AdSense, Adsterra, Monetag...).
     // Empty = that slot stays hidden. Backticks below let you paste code as-is.
-    top: ``,       // banner under header, all pages (e.g. 320x100 responsive)
+    top: `<script>(function(s){s.dataset.zone='12441458',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>`,       // banner under header, all pages (e.g. 320x100 responsive)
     player: ``,    // under the video player, watch pages
     sticky: ``     // sticky bottom banner above bottom nav, all pages
   }
