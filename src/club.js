@@ -148,14 +148,19 @@ async function showHome(){
   if(!posts.length){ grid.innerHTML = '<div class="bx-err"><h2>No uploads yet</h2><p>Tap <b>+ Upload</b> to add photos & videos. Title + upload time are saved automatically.</p></div>'; return; }
   grid.innerHTML = '<div class="cb-grid"></div>';
   const box = grid.querySelector(".cb-grid");
+  // inline grid: bulletproof even if a stylesheet rule is dropped/blocked
+  box.style.display = "grid";
+  box.style.gridTemplateColumns = "repeat(2,minmax(0,1fr))";
+  box.style.gap = "8px";
   for(const p of posts){
     if(!p || !p.files || !p.files.length) continue;
     const f0 = p.files[0];
     const url = fileUrl(f0);
     if(!url) continue;
+    const mediaStyle = "width:100%;height:auto;max-height:340px;object-fit:cover;display:block;background:#000";
     const thumb = isVideo(f0.type)
-      ? '<span class="mp"><video src="'+esc(url)+'" muted playsinline preload="metadata"></video><span class="b-yr">VIDEO</span></span>'
-      : '<span class="mp"><img src="'+esc(url)+'" alt="" loading="lazy"></span>';
+      ? '<span class="mp" style="aspect-ratio:auto"><video src="'+esc(url)+'" muted playsinline preload="metadata" style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span></span>'
+      : '<span class="mp" style="aspect-ratio:auto"><img src="'+esc(url)+'" alt="" loading="lazy" style="'+mediaStyle+'"></span>';
     const a = document.createElement("a");
     a.className = "mcard"; a.href = "#/club/post/"+encodeURIComponent(p.id);
     a.innerHTML = thumb+'<span class="mt">'+esc(p.title||"Untitled")+'</span><span class="mm">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 '+esc(fmtTs(p.createdAt))+'</span>';
