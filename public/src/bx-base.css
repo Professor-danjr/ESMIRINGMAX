@@ -284,6 +284,19 @@ h2 small{color:var(--mut);margin-left:6px;font-size:13px;font-weight:600}
 .cb-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:180px}
 .cb-slide video,.cb-slide img{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;background:#000;margin:0 auto}
 .cb-count{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;flex-wrap:wrap}
+/* Popup dialogs (age gate, credit, upload progress): kept here in the versioned
+   stylesheet so they render even if the phone holds a stale cached copy of "/" HTML */
+.esm-cred-bg{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.esm-cred{width:min(300px,86vw);border-radius:16px;overflow:hidden;text-align:center;background:rgba(28,28,30,.86);color:#fff;box-shadow:0 20px 60px rgba(0,0,0,.5);font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;animation:credPop .25s ease}
+@keyframes credPop{from{transform:scale(.92);opacity:0}}
+[data-theme="light"] .esm-cred{background:rgba(249,249,249,.9);color:#111}
+.esm-cred h3{font-size:17px;font-weight:600;margin:0;padding:18px 16px 6px}
+.esm-cred p{font-size:13px;margin:0;padding:0 16px 14px;opacity:.85;line-height:1.5}
+.esm-cred button{display:block;width:100%;border:0;border-top:1px solid rgba(255,255,255,.15);background:none;color:#0A84FF;font-size:17px;padding:11px;cursor:pointer;font-weight:600;font-family:inherit}
+[data-theme="light"] .esm-cred button{border-top-color:rgba(0,0,0,.12)}
+.esm-cred button:active{background:rgba(127,127,127,.25)}
+.esm-cred button:disabled{color:#8E8E93;font-weight:400}
+[data-theme="light"] .esm-cred button:disabled{color:#AEAEB2}
 .bx-theater{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;margin:4px 0 14px}
 @media(min-width:960px){.bx-theater.has-sc{grid-template-columns:minmax(0,1fr) 316px;align-items:start}}
 .bx-theater-main{min-width:0}
