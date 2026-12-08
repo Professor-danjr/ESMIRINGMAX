@@ -266,9 +266,15 @@ async function routeSearch(full){
   }catch(e){ errBox(full,e); }
 }
 function setNav(path){
+  document.body.classList.toggle("sn-mode", path==="/sine"||path.startsWith("/sine/"));
   $$("[data-nav]").forEach(a=>{
     const p=a.getAttribute("href").slice(1);
     const on = p==="/" ? (path==="/") : path.startsWith(p);
+    a.classList.toggle("on",!!on);
+  });
+  $$("[data-snav]").forEach(a=>{
+    const v=a.getAttribute("data-snav");
+    const on = v==="home" ? (path==="/sine"||path==="/sine/") : v==="movies" ? (path==="/sine/movies"||path.startsWith("/sine/watch/movie")) : (path==="/sine/series"||path.startsWith("/sine/watch/series"));
     a.classList.toggle("on",!!on);
   });
 }

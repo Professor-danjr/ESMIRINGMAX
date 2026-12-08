@@ -16,6 +16,12 @@ body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp'
 .bnav a.on{color:var(--acc2)}
 .bnav span{display:block;font-size:17px}
 @media(min-width:900px){.bnav{display:none}body{padding-bottom:0}}
+/* SineCenter gets its own bottom nav; VMX nav hidden there */
+.sn-bnav{display:none}
+body.sn-mode .bnav{display:none}
+body.sn-mode .sn-bnav{display:flex}
+@media(min-width:900px){body.sn-mode .sn-bnav{display:none}}
+@media(max-width:899px){body.sn-mode #bxSearchWrap,body.sn-mode #bxMobSearchBtn,body.sn-mode #bxMobSearch{display:none!important}}
 #bxView{min-height:60vh}
 #esmIabX{float:right;border:0;background:none;color:inherit;font-size:14px;padding:0 0 0 10px;cursor:pointer}
 .esm-gate{max-width:560px;margin:0 auto;padding:34px 16px 20px;text-align:center}
@@ -116,6 +122,12 @@ body.has-sticky{padding-bottom:190px}
 <a href="#/shorts/" data-nav="/shorts/"><span>&#128241;</span>Shorts</a>
 <a href="#/scenes/" data-nav="/scenes/"><span>&#128293;</span>Scenes</a>
 <a href="#/cast/" data-nav="/cast/"><span>&#11088;</span>Cast</a>
+</nav>
+<nav class="bnav sn-bnav">
+<a href="#/sine/" data-snav="home"><span>&#127968;</span>Home</a>
+<a href="#/sine/movies" data-snav="movies"><span>&#127916;</span>Movies</a>
+<a href="#/sine/series" data-snav="series"><span>&#128250;</span>TV Series</a>
+<a href="#/sine/" id="snNavSearch"><span>&#8981;</span>Search</a>
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.light.min.js"></script>
 <script src="src/stack-config.js"></script>

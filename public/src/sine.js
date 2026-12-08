@@ -280,5 +280,20 @@ function route(path, qs){
   if(m) return showGenre(m[1], m[2]), true;
   return showHome(), true;
 }
+// bottom-nav Search: focus the SineCenter search box (go home first if needed)
+document.addEventListener("click", e=>{
+  const b = e.target && e.target.closest ? e.target.closest("#snNavSearch") : null;
+  if(!b) return;
+  e.preventDefault();
+  const focusQ = ()=>{
+    const q = document.getElementById("snQ");
+    if(q){ try{ q.scrollIntoView({block:"center"}); q.focus({preventScroll:true}); }catch(err){ q.focus(); } return true; }
+    return false;
+  };
+  if(focusQ()) return;
+  location.hash = "#/sine/";
+  let n = 0;
+  const tm = setInterval(()=>{ if(focusQ() || ++n > 20) clearInterval(tm); }, 300);
+});
 window.ESM_Sine = { route:route };
 })();
