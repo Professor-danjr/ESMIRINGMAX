@@ -248,7 +248,7 @@ function gateCoverflow(){
   // (percent flex-basis breaks once big padding shrinks the content box)
   function fitPad(){
     const avail=track.clientWidth||300;
-    const cardW=Math.min(220,Math.floor(avail*0.62));
+    const cardW=Math.min(150,Math.floor(avail*0.46));
     const pad=Math.max(8,Math.floor((avail-cardW)/2));
     cards.forEach(c=>{ c.style.flex="0 0 "+cardW+"px"; c.style.maxWidth=cardW+"px"; });
     track.style.paddingLeft=pad+"px"; track.style.paddingRight=pad+"px";

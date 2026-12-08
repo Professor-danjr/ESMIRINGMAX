@@ -1,5 +1,5 @@
 /* ESMIRINGMAX developer credit popup (Apple/iOS-style alert).
-   Shows on every site open, with a 3-second countdown before Continue. */
+   Shows on every site open, auto-closes after 2 seconds. */
 (() => {
   function show() {
     if (document.getElementById("esmCred")) return;
@@ -13,19 +13,11 @@
       + '<button type="button" id="esmCredOk">Continue</button></div>';
     document.body.appendChild(bg);
     const close = () => {
-      clearInterval(tm);
-      bg.remove();
+      clearTimeout(tm);
+      if (document.getElementById("esmCred")) bg.remove();
     };
-    const btn = document.getElementById("esmCredOk");
-    let n = 3;
-    btn.disabled = true;
-    btn.textContent = "Continue (" + n + ")";
-    const tm = setInterval(() => {
-      n--;
-      if (n <= 0) { clearInterval(tm); btn.disabled = false; btn.textContent = "Continue"; }
-      else btn.textContent = "Continue (" + n + ")";
-    }, 1000);
-    btn.onclick = () => { if (btn.disabled) return; clearInterval(tm); close(); };
+    const tm = setTimeout(close, 2000);
+    document.getElementById("esmCredOk").onclick = close;
   }
   function init() {
     if (document.readyState !== "loading") setTimeout(show, 600);
