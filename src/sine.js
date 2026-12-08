@@ -245,7 +245,7 @@ async function renderWatch(d, type, id, qp, t){
     '<div class="sn-head-in"><img class="sn-poster" src="'+esc(poster)+'" alt="">'+
     '<div><h1>'+esc(d.title)+'</h1><p class="mut">'+esc(metaBits.join(" \u2022 "))+'</p>'+
     (d.tagline?'<p class="sn-tag">\u201c'+esc(d.tagline)+'\u201d</p>':"")+'</div></div></section>'+
-    (d.description?'<section class="bx-about"><div class="bx-about-main"><p class="synopsis">'+esc(d.description)+'</p>'+(genres?'<div class="bx-pills sn-genres">'+genres+'</div>':"")+'</div></section>':"")+
+    (d.description?'<section class="bx-about"><div class="bx-about-post"><img src="'+esc(poster)+'" alt="" loading="lazy"></div><div class="bx-about-main"><p class="synopsis">'+esc(d.description)+'</p>'+(genres?'<div class="bx-pills sn-genres">'+genres+'</div>':"")+'</div></section>':"")+
     seasonPills + epGrid + epNav +
     '<div id="snSug"></div>';
   activateAds();
