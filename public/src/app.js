@@ -218,7 +218,8 @@ function renderGate(){
 let navToken=0;
 async function route(){
   const t=++navToken; const path=hashPath().split("?")[0]||"/"; const qs=hashPath().includes("?")?hashPath().slice(hashPath().indexOf("?")):"";
-  try{ if((path==="/"||path==="")&&!qs&&!sessionStorage.getItem("esm_gated")){ sessionStorage.setItem("esm_gated","1"); renderGate(); return; } }catch(e){}
+  // Homepage IS the card chooser: every visit to "/" (no query) shows the gate.
+  if((path==="/"||path==="")&&!qs){ renderGate(); return; }
   destroyHls(); window.scrollTo({top:0});
   setNav(path);
   // SineCenter (in-app Cineby clone)
