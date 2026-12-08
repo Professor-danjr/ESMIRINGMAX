@@ -240,41 +240,97 @@ function showUpload(){
     const files = [...fi.files].slice(0,20);
     if(!files.length){ msg.hidden = false; msg.innerHTML = '<p class="bx-warn">Pick at least one photo or video first.</p>'; return; }
     const btn = document.getElementById("cbGo"); btn.disabled = true;
+    const total = files.length;
+    const cancelled = { no:false, abort:null };
+    showUpModal(total, cancelled);
+    const paint = (done, frac, label)=>paintUpModal(total, done, frac, label);
     try{
-      msg.hidden = false; msg.innerHTML = '<p class="mut">Processing 0/'+files.length+'\u2026</p>';
+      paint(0, 0, "Preparing photos & videos\u2026");
       const recs = [];
       for(let i=0;i<files.length;i++){
+        if(cancelled.no) throw new Error("cancelled");
         try{ recs.push(await processFile(files[i])); }
-        catch(e){ msg.innerHTML = '<p class="bx-warn">'+esc(e.message||"Skipped a file.")+'</p>'; await new Promise(r=>setTimeout(r,1200)); }
-        msg.innerHTML = '<p class="mut">Processing '+(i+1)+'/'+files.length+'\u2026</p>';
+        catch(e){ /* skip bad file, keep going */ }
+        paint(0, (i+1)/total*0.2, "Preparing "+(i+1)+"/"+total+"\u2026");
       }
-      if(!recs.length){ msg.innerHTML = '<p class="bx-warn">Nothing usable was selected.</p>'; btn.disabled = false; return; }
+      if(!recs.length) throw new Error("Nothing usable was selected.");
       const title = (document.getElementById("cbTitle").value||"").trim().slice(0,80) || "Untitled";
       const id = "p"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
       const sb = sbCfg();
       if(sb){
-        msg.innerHTML = '<p class="mut">Uploading 0/'+recs.length+' to shared board\u2026</p>';
         const media = [];
         for(let i=0;i<recs.length;i++){
+          if(cancelled.no) throw new Error("cancelled");
           const blob = new Blob([recs[i].buf], { type: recs[i].type });
-          const url = await sbUploadFile(sb, id, i, blob, recs[i].name, recs[i].type);
+          paint(i, 0.2, "Uploading file "+(i+1)+"/"+recs.length+"\u2026");
+          const url = await sbUploadXHR(sb, id, i, blob, recs[i].name, recs[i].type,
+            frac=>paint(i, 0.2+frac*0.8, "Uploading file "+(i+1)+"/"+recs.length+" \u2022 "+Math.round(frac*100)+"%"), cancelled);
           media.push({ name: recs[i].name, type: recs[i].type, size: recs[i].size, url: url });
-          msg.innerHTML = '<p class="mut">Uploading '+(i+1)+'/'+recs.length+' to shared board\u2026</p>';
+          paint(i+1, 0, "Uploaded "+(i+1)+"/"+recs.length);
         }
+        paint(total, 0, "Saving post\u2026");
         await sbInsert(sb, { id:id, title:title, files:media });
       }else{
         const f = kvFolder();
         if(!f) throw new Error("Storage unavailable (kv-plugin). Reload and try again.");
+        paint(total, 0, "Saving\u2026");
         await f.set("post:"+id, { id:id, title:title, createdAt:Date.now(), files:recs });
         const ids = await idxRead();
         ids.unshift(id); await idxWrite(ids);
       }
+      closeUpModal();
       location.hash = "#/club/post/"+encodeURIComponent(id);
     }catch(e){
+      closeUpModal();
+      if((e&&e.message)==="cancelled"){ btn.disabled = false; return; }
+      msg.hidden = false;
       msg.innerHTML = '<p class="bx-warn">'+esc((e&&e.message)||"Upload failed.")+'</p>';
       btn.disabled = false;
     }
   };
+}
+
+// ---------- upload progress modal (bar + % + cancel) ----------
+function showUpModal(total, cancelled){
+  closeUpModal();
+  const bg = document.createElement("div");
+  bg.id = "esmUp"; bg.className = "esm-cred-bg"; bg.setAttribute("role", "dialog");
+  bg.innerHTML = '<div class="esm-cred" style="text-align:center"><h3>Uploading</h3>'
+    + '<p id="esmUpTx">Preparing\u2026</p>'
+    + '<div style="height:10px;border-radius:99px;background:rgba(127,127,127,.3);overflow:hidden;margin:0 16px"><div id="esmUpBar" style="height:100%;width:0%;background:#24b6ff;border-radius:99px"></div></div>'
+    + '<p id="esmUpPc" style="font-weight:800">0%</p>'
+    + '<button type="button" id="esmUpX">Cancel</button></div>';
+  document.body.appendChild(bg);
+  document.getElementById("esmUpX").onclick = ()=>{ cancelled.no = true; try{ if(cancelled.abort) cancelled.abort(); }catch(e){} };
+}
+function paintUpModal(total, done, frac, label){
+  const bg = document.getElementById("esmUp"); if(!bg) return;
+  const pct = Math.max(0, Math.min(100, Math.round(((done+frac)/Math.max(1,total))*100)));
+  const bar = document.getElementById("esmUpBar"); if(bar) bar.style.width = pct+"%";
+  const pc = document.getElementById("esmUpPc"); if(pc) pc.textContent = pct+"%";
+  const tx = document.getElementById("esmUpTx"); if(tx && label) tx.textContent = label;
+}
+function closeUpModal(){ const bg = document.getElementById("esmUp"); if(bg) bg.remove(); }
+function sbUploadXHR(cfg, postId, i, blob, name, type, onFrac, cancelled){
+  return new Promise((resolve, reject)=>{
+    const safe = String(name||"file").toLowerCase().replace(/[^a-z0-9._-]+/g,"-").slice(-60) || "file";
+    const path = postId+"/"+i+"_"+Date.now().toString(36)+"_"+safe;
+    const xhr = new XMLHttpRequest();
+    cancelled.abort = ()=>{ try{ xhr.abort(); }catch(e){} };
+    xhr.open("POST", cfg.url+"/storage/v1/object/club-media/"+path);
+    xhr.setRequestHeader("apikey", cfg.key);
+    xhr.setRequestHeader("Authorization", "Bearer "+cfg.key);
+    xhr.setRequestHeader("Content-Type", type||blob.type||"application/octet-stream");
+    xhr.upload.onprogress = e=>{ if(e.lengthComputable && onFrac){ try{ onFrac(e.loaded/e.total); }catch(err){} } };
+    xhr.onload = ()=>{
+      cancelled.abort = null;
+      if(xhr.status >= 200 && xhr.status < 300) resolve(cfg.url+"/storage/v1/object/public/club-media/"+path);
+      else reject(new Error("File upload failed ("+xhr.status+"). Check bucket + policies."));
+    };
+    xhr.onerror = ()=>{ cancelled.abort = null; reject(new Error("Network error during upload.")); };
+    xhr.onabort = ()=>{ cancelled.abort = null; reject(new Error("cancelled")); };
+    xhr.send(blob);
+  });
 }
 
 // ---------- 18+ age gate ----------
