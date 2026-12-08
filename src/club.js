@@ -272,12 +272,43 @@ function showUpload(){
   };
 }
 
+// ---------- 18+ age gate ----------
+function ageOk(){ try{ return localStorage.getItem("esm_age_ok")==="1"; }catch(e){ return false; } }
+function ageGate(){
+  const old = document.getElementById("esmAge");
+  if(old) old.remove();
+  const bg = document.createElement("div");
+  bg.id = "esmAge";
+  bg.className = "esm-cred-bg";
+  bg.setAttribute("role", "dialog");
+  bg.setAttribute("aria-modal", "true");
+  bg.innerHTML = '<div class="esm-cred"><h3>Are you 18?</h3>'
+    + '<p>You must be 18 years old or above to enter PinayClub18+.</p>'
+    + '<button type="button" id="esmAgeYes">Yes, I am 18+</button>'
+    + '<button type="button" id="esmAgeNo">No, take me back</button></div>';
+  document.body.appendChild(bg);
+  document.getElementById("esmAgeYes").onclick = ()=>{
+    try{ localStorage.setItem("esm_age_ok","1"); }catch(e){}
+    bg.remove();
+    route(hashPath());
+  };
+  document.getElementById("esmAgeNo").onclick = ()=>{ bg.remove(); location.hash = "#/"; };
+}
+
 // ---------- router entry ----------
+function needGate(path){
+  return path==="/club"||path==="/club/"||path==="/club/upload"||path.indexOf("/club/post/")===0;
+}
+function hashPath(){
+  const h = location.hash||"#/";
+  return h.slice(1).split("?")[0]||"/";
+}
 function route(path){
   window.scrollTo({top:0});
+  if(needGate(path||hashPath()) && !ageOk()){ ageGate(); return true; }
   if(path==="/club"||path==="/club/") return showHome(), true;
   if(path==="/club/upload") return showUpload(), true;
-  const m = path.match(/^\/club\/post\/([A-Za-z0-9]+)$/);
+  const m = (path||"").match(/^\/club\/post\/([A-Za-z0-9]+)$/);
   if(m) return showPost(m[1]), true;
   return showHome(), true;
 }
