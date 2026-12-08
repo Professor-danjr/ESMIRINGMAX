@@ -186,11 +186,11 @@ function buildTheater(watch,isV,path){
 
 // ---------- Cinema switcher (VMX <-> SineCenter dropdown on inner pages) ----------
 function cinemaBarHtml(active){
-  const isSine = active === "sine";
   return '<div class="sn-switch"><label for="esmCinemaSel">Cinema:</label>'+
     '<select class="sn-cinsel" id="esmCinemaSel">'+
-    '<option value="/movies/vmx/"'+(isSine?"":" selected")+'>VMX</option>'+
-    '<option value="/sine/"'+(isSine?" selected":"")+'>SineCenter</option>'+
+    '<option value="/movies/vmx/"'+(active==="vmx"?" selected":"")+'>VMX</option>'+
+    '<option value="/sine/"'+(active==="sine"?" selected":"")+'>SineCenter</option>'+
+    '<option value="/club/"'+(active==="club"?" selected":"")+'>PinayClub18+</option>'+
     '</select></div>';
 }
 window.ESM_cinemaBar = cinemaBarHtml;
@@ -226,10 +226,70 @@ function renderGate(){
     sineCard='<a class="esm-gate-card" href="'+esc(href)+'"'+ext+'><img src="src/images/sinecenter.jpg" alt="SineCenter"><span>SINECENTER</span><small>Tap to enter &rsaquo;</small></a>';
   }
   viewEl().innerHTML=(window.ESM_Ads?ESM_Ads.slot("top"):"")+
-    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p></div><div class="esm-gate-cards">'+
+    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p><p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p></div><div class="esm-gate-cards" id="esmGateCards">'+
     '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
-    sineCard+'</div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno</p></div>';
+    sineCard+
+    '<a class="esm-gate-card" href="#/club/"><img src="src/images/club.jpg" alt="PinayClub18+"><span>PINAYCLUB18+</span><small>Tap to enter &rsaquo;</small></a>'+
+    '</div><div class="esm-gate-dots" id="esmGateDots"></div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
+  gateCoverflow();
+}
+
+// ---------- Gate coverflow slider: center card magnified + warped ----------
+function gateCoverflow(){
+  const track=document.getElementById("esmGateCards"); if(!track) return;
+  const dotsBox=document.getElementById("esmGateDots");
+  const cards=Array.prototype.slice.call(track.querySelectorAll(".esm-gate-card"));
+  if(!cards.length) return;
+  if(dotsBox){ dotsBox.innerHTML=cards.map((_,i)=>'<button type="button" aria-label="Card '+(i+1)+'" data-dot="'+i+'"></button>').join(""); }
+  const dots=dotsBox?Array.prototype.slice.call(dotsBox.querySelectorAll("button")):[];
+  let ticking=false;
+  // fixed px card width + side padding so edge cards can reach the center
+  // (percent flex-basis breaks once big padding shrinks the content box)
+  function fitPad(){
+    const avail=track.clientWidth||300;
+    const cardW=Math.min(220,Math.floor(avail*0.62));
+    const pad=Math.max(8,Math.floor((avail-cardW)/2));
+    cards.forEach(c=>{ c.style.flex="0 0 "+cardW+"px"; c.style.maxWidth=cardW+"px"; });
+    track.style.paddingLeft=pad+"px"; track.style.paddingRight=pad+"px";
+  }
+  function paint(){
+    ticking=false;
+    const viewCx=track.scrollLeft+track.clientWidth/2;
+    let best=0,bestD=1e9;
+    cards.forEach((card,i)=>{
+      const w=card.offsetWidth||1;
+      const cc=card.offsetLeft+w/2;
+      let d=(cc-viewCx)/w; // -left … +right, 0 = center
+      if(d>1.6)d=1.6; if(d<-1.6)d=-1.6;
+      const ad=Math.abs(d);
+      const s=1.14-(ad*0.24>0.34?0.34:ad*0.24); // center 1.14x, sides ~0.8x
+      const ry=d*-16; // warp: tilt away from center
+      const ty=ad*12; // sides sink down
+      const dim=ad>1.15?0.45:(1-ad*0.28); // sides dim
+      card.style.transform="scale("+s.toFixed(3)+") perspective(900px) rotateY("+ry.toFixed(1)+"deg) translateY("+ty.toFixed(1)+"px)";
+      card.style.filter=ad<0.35?"none":"brightness("+dim.toFixed(2)+")";
+      card.style.zIndex=ad<0.35?"3":"1";
+      card.classList.toggle("is-center",ad<0.35);
+      if(ad<bestD){bestD=ad;best=i;}
+    });
+    dots.forEach((b,i)=>b.classList.toggle("on",i===best));
+  }
+  function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(paint); } }
+  track.addEventListener("scroll",onScroll,{passive:true});
+  window.addEventListener("resize",()=>{ fitPad(); onScroll(); });
+  dots.forEach((b,i)=>{ b.onclick=()=>{ cards[i].scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"}); }; });
+  // drag-to-scroll (desktop mouse)
+  let down=false,sx=0,sl=0,moved=0;
+  track.addEventListener("pointerdown",e=>{ down=true;moved=0;sx=e.clientX;sl=track.scrollLeft;track.classList.add("drag"); });
+  window.addEventListener("pointermove",e=>{ if(!down)return; const dx=e.clientX-sx; if(Math.abs(dx)>4){moved=1;track.scrollLeft=sl-dx;} });
+  window.addEventListener("pointerup",()=>{ down=false;track.classList.remove("drag"); },{passive:true});
+  track.addEventListener("click",e=>{ if(moved){ e.preventDefault();e.stopPropagation();moved=0; } },true);
+  // start with middle card centered
+  const mid=Math.floor(cards.length/2);
+  fitPad();
+  requestAnimationFrame(()=>{ cards[mid].scrollIntoView({inline:"center",block:"nearest"}); paint(); });
+  setTimeout(paint,120);
 }
 
 // ---------- Router ----------
@@ -242,6 +302,8 @@ async function route(){
   setNav(path);
   // SineCenter (in-app Cineby clone)
   if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
+  // PinayClub18+ (manual uploads)
+  if(path==="/club"||path.startsWith("/club/")){ if(window.ESM_Club){ window.ESM_Club.route(path); return; } }
   // search page? /?s=
   if((path==="/"&&qs.includes("s="))||path.startsWith("/search")){ return routeSearch(path+qs); }
   skeleton("Loading "+path+" \u2026");

@@ -4,6 +4,7 @@ $meta
   image = https://bibamax.ph/img/assets/icon.webp
 
 superFetch = {import:super-fetch-plugin}
+kv = {import:kv-plugin}
 
 siteBase = https://bibamax.ph
 
