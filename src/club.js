@@ -43,8 +43,16 @@ async function sbUploadFile(cfg, postId, i, blob, name, type){
   const path = postId+"/"+i+"_"+Date.now().toString(36)+"_"+safe;
   const r = await fetch(cfg.url+"/storage/v1/object/club-media/"+path, {
     method: "POST", headers: Object.assign(sbH(cfg), { "Content-Type": type||blob.type||"application/octet-stream" }), body: blob });
-  if(!r.ok) throw new Error("File upload failed ("+r.status+"). Check bucket + policies.");
+  if(!r.ok) throw new Error("Upload failed ("+r.status+"): "+sbErrMsg(await r.text().catch(()=>{return "";})));
   return cfg.url+"/storage/v1/object/public/club-media/"+path;
+}
+// Supabase returns JSON like {"message":"..."} — surface the real reason
+// (usually: file bigger than the bucket size limit, or a missing policy).
+function sbErrMsg(t){
+  t = String(t||"");
+  try{ const j = JSON.parse(t); t = j.message || j.error || t; }catch(e){}
+  t = String(t).replace(/\s+/g," ").trim().slice(0,180);
+  return t || "check bucket + policies";
 }
 async function sbInsert(cfg, post){
   const r = await fetch(cfg.url+"/rest/v1/club_posts", {
@@ -329,7 +337,7 @@ function sbUploadXHR(cfg, postId, i, blob, name, type, onFrac, cancelled){
     xhr.onload = ()=>{
       cancelled.abort = null;
       if(xhr.status >= 200 && xhr.status < 300) resolve(cfg.url+"/storage/v1/object/public/club-media/"+path);
-      else reject(new Error("File upload failed ("+xhr.status+"). Check bucket + policies."));
+      else reject(new Error("Upload failed ("+xhr.status+"): "+sbErrMsg(xhr.responseText)));
     };
     xhr.onerror = ()=>{ cancelled.abort = null; reject(new Error("Network error during upload.")); };
     xhr.onabort = ()=>{ cancelled.abort = null; reject(new Error("cancelled")); };

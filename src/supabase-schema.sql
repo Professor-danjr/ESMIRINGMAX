@@ -35,3 +35,8 @@ create policy "club media public read" on storage.objects
 drop policy if exists "club media anon upload" on storage.objects;
 create policy "club media anon upload" on storage.objects
   for insert with check (bucket_id = 'club-media');
+
+-- IMPORTANT: new buckets default to a SMALL per-file size limit, which rejects
+-- phone videos with HTTP 400. Raise it to match the app's 150MB video cap
+-- (or set it in Dashboard > Storage > club-media > Settings > file size limit).
+update storage.buckets set file_size_limit = 157286400 where id = 'club-media';
