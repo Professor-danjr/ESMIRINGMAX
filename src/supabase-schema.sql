@@ -1,32 +1,37 @@
--- ESMIRINGMAX Supabase schema (run in Supabase SQL editor)
-create table if not exists profiles (
-  id uuid primary key references auth.users(id) on delete cascade,
-  nickname text,
-  created_at timestamptz default now()
+-- ESMIRINGMAX PinayClub18+ — Supabase schema (run once in Supabase Dashboard > SQL Editor).
+-- 1) Create a project at https://supabase.com, open SQL Editor, paste this whole file, Run.
+-- 2) Copy Project URL + anon public key into src/stack-config.js (SUPABASE_URL / SUPABASE_ANON_KEY).
+-- 3) Re-deploy. Uploads then go to the shared board instead of staying on one device.
+-- Free-tier note: ~1GB storage total. Big videos eat that fast — consider lowering the
+-- 150MB cap in club.js or upgrading if the board gets busy.
+
+-- posts table
+create table if not exists public.club_posts (
+  id text primary key,
+  title text not null default 'Untitled',
+  created_at timestamptz not null default now(),
+  media jsonb not null default '[]'
 );
-create table if not exists watch_history (
-  user_id uuid references auth.users(id) on delete cascade,
-  url text not null,
-  title text,
-  poster text,
-  position_sec int default 0,
-  duration_sec int default 0,
-  updated_at timestamptz default now(),
-  primary key (user_id, url)
-);
-create table if not exists ratings (
-  user_id uuid references auth.users(id) on delete cascade,
-  url text not null,
-  stars int check (stars between 1 and 5),
-  updated_at timestamptz default now(),
-  primary key (user_id, url)
-);
-alter table profiles enable row level security;
-alter table watch_history enable row level security;
-alter table ratings enable row level security;
-drop policy if exists "own profile" on profiles;
-create policy "own profile" on profiles for all using (auth.uid() = id) with check (auth.uid() = id);
-drop policy if exists "own history" on watch_history;
-create policy "own history" on watch_history for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
-drop policy if exists "own ratings" on ratings;
-create policy "own ratings" on ratings for all using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+alter table public.club_posts enable row level security;
+
+drop policy if exists "club public read" on public.club_posts;
+create policy "club public read" on public.club_posts
+  for select using (true);
+
+drop policy if exists "club anon insert" on public.club_posts;
+create policy "club anon insert" on public.club_posts
+  for insert with check (true);
+
+-- public media bucket
+insert into storage.buckets (id, name, public)
+values ('club-media', 'club-media', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "club media public read" on storage.objects;
+create policy "club media public read" on storage.objects
+  for select using (bucket_id = 'club-media');
+
+drop policy if exists "club media anon upload" on storage.objects;
+create policy "club media anon upload" on storage.objects
+  for insert with check (bucket_id = 'club-media');

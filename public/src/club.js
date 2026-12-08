@@ -1,9 +1,64 @@
-/* PinayClub18+ — manual photo/video uploads, private on this device (kv-plugin).
+/* PinayClub18+ — manual photo/video uploads.
+   Shared board via Supabase when SUPABASE_URL + SUPABASE_ANON_KEY are set in
+   stack-config (see supabase-schema.sql); otherwise private on this device (kv-plugin).
    Upload: title input + auto timestamp. Player: swipe slider for multi-file posts. */
 (() => {
 const viewEl = () => document.getElementById("bxView");
 const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
 const kvFolder = () => { try{ const r = window.root||null; return (r && r.kv && r.kv.club18) || null; }catch(e){ return null; } };
+// ---------- Supabase (shared board) ----------
+function sbCfg(){
+  try{
+    const s = window.ESM_STACK||{};
+    const url = String(s.SUPABASE_URL||"").trim().replace(/\/+$/,"");
+    const key = String(s.SUPABASE_ANON_KEY||"").trim();
+    return (url && key) ? { url:url, key:key } : null;
+  }catch(e){ return null; }
+}
+function sbH(cfg, json){
+  const h = { "apikey": cfg.key, "Authorization": "Bearer "+cfg.key };
+  if(json) h["Content-Type"] = "application/json";
+  return h;
+}
+async function sbList(cfg){
+  const r = await fetch(cfg.url+"/rest/v1/club_posts?select=id,title,created_at,media&order=created_at.desc&limit=100", { headers: sbH(cfg) });
+  if(!r.ok) throw new Error("Board load failed ("+r.status+"). Check keys + schema.");
+  const rows = await r.json();
+  return (Array.isArray(rows)?rows:[]).map(rowToPost);
+}
+async function sbGet(cfg, id){
+  const r = await fetch(cfg.url+"/rest/v1/club_posts?select=id,title,created_at,media&id=eq."+encodeURIComponent(id), { headers: sbH(cfg) });
+  if(!r.ok) throw new Error("Post load failed ("+r.status+")");
+  const rows = await r.json();
+  return (rows && rows[0]) ? rowToPost(rows[0]) : null;
+}
+function rowToPost(r){
+  let media = [];
+  try{ media = Array.isArray(r.media) ? r.media : JSON.parse(r.media||"[]"); }catch(e){ media = []; }
+  return { id: String(r.id), title: r.title||"Untitled", createdAt: Date.parse(r.created_at)||Date.now(),
+    files: media.map(m=>({ name:String(m.name||"file").slice(0,80), type:m.type||"", size:m.size||0, url:m.url||"" })).filter(m=>m.url) };
+}
+async function sbUploadFile(cfg, postId, i, blob, name, type){
+  const safe = String(name||"file").toLowerCase().replace(/[^a-z0-9._-]+/g,"-").slice(-60) || "file";
+  const path = postId+"/"+i+"_"+Date.now().toString(36)+"_"+safe;
+  const r = await fetch(cfg.url+"/storage/v1/object/club-media/"+path, {
+    method: "POST", headers: Object.assign(sbH(cfg), { "Content-Type": type||blob.type||"application/octet-stream" }), body: blob });
+  if(!r.ok) throw new Error("File upload failed ("+r.status+"). Check bucket + policies.");
+  return cfg.url+"/storage/v1/object/public/club-media/"+path;
+}
+async function sbInsert(cfg, post){
+  const r = await fetch(cfg.url+"/rest/v1/club_posts", {
+    method: "POST", headers: sbH(cfg, true),
+    body: JSON.stringify({ id: post.id, title: post.title,
+      media: post.files.map(f=>({ name:f.name, type:f.type, size:f.size, url:f.url })) }) });
+  if(!r.ok) throw new Error("Post save failed ("+r.status+"). Did you run supabase-schema.sql?");
+}
+// unified file src: remote url or local buffer
+function fileUrl(f){
+  if(f.url) return f.url;
+  if(f.buf) return URL.createObjectURL(new Blob([f.buf], { type: f.type }));
+  return "";
+}
 const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
 function fmtTs(ts){
   try{
@@ -70,30 +125,39 @@ async function processFile(file){
 }
 
 // ---------- views ----------
+function modeLabel(){ return sbCfg() ? "shared board \u2022 everyone sees uploads" : "private on this device"; }
 async function showHome(){
+  const sb = sbCfg();
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><span>PinayClub18+</span></nav>'+
-    '<div class="cb-head"><div><h2>PinayClub18+</h2><p class="mut">Manual uploads \u2022 private on this device</p></div>'+
+    '<div class="cb-head"><div><h2>PinayClub18+</h2><p class="mut">Manual uploads \u2022 '+esc(modeLabel())+'</p></div>'+
     '<a class="sn-watch" href="#/club/upload">+ Upload</a></div>'+
     '<div id="cbGrid"><div class="bx-load"><div class="bx-spin"></div><p>Loading uploads\u2026</p></div></div>';
   activateAds();
-  const kv = kvFolder();
-  if(!kv){ viewEl().querySelector("#cbGrid").innerHTML = '<div class="bx-err"><h2>Storage unavailable</h2><p>kv-plugin did not load. Reload and try again.</p></div>'; return; }
-  const ids = await idxRead();
   const grid = viewEl().querySelector("#cbGrid");
-  if(!ids.length){ grid.innerHTML = '<div class="bx-err"><h2>No uploads yet</h2><p>Tap <b>+ Upload</b> to add photos & videos. Title + upload time are saved automatically.</p></div>'; return; }
+  let posts = [];
+  try{
+    if(sb){ posts = await sbList(sb); }
+    else{
+      const kv = kvFolder();
+      if(!kv){ grid.innerHTML = '<div class="bx-err"><h2>Storage unavailable</h2><p>kv-plugin did not load. Reload and try again.</p></div>'; return; }
+      const ids = await idxRead();
+      for(const id of ids.slice(0,200)){ const p = await postGet(id); if(p && p.files && p.files.length) posts.push(p); }
+    }
+  }catch(e){ grid.innerHTML = '<div class="bx-err"><h2>Board unavailable</h2><p>'+esc((e&&e.message)||"Load failed.")+'</p></div>'; return; }
+  if(!posts.length){ grid.innerHTML = '<div class="bx-err"><h2>No uploads yet</h2><p>Tap <b>+ Upload</b> to add photos & videos. Title + upload time are saved automatically.</p></div>'; return; }
   grid.innerHTML = '<div class="cb-grid"></div>';
   const box = grid.querySelector(".cb-grid");
-  for(const id of ids.slice(0,200)){
-    const p = await postGet(id);
+  for(const p of posts){
     if(!p || !p.files || !p.files.length) continue;
     const f0 = p.files[0];
-    const url = URL.createObjectURL(new Blob([f0.buf], {type:f0.type}));
+    const url = fileUrl(f0);
+    if(!url) continue;
     const thumb = isVideo(f0.type)
-      ? '<span class="mp"><video src="'+url+'" muted playsinline preload="metadata"></video><span class="b-yr">VIDEO</span></span>'
-      : '<span class="mp"><img src="'+url+'" alt="" loading="lazy"></span>';
+      ? '<span class="mp"><video src="'+esc(url)+'" muted playsinline preload="metadata"></video><span class="b-yr">VIDEO</span></span>'
+      : '<span class="mp"><img src="'+esc(url)+'" alt="" loading="lazy"></span>';
     const a = document.createElement("a");
-    a.className = "mcard"; a.href = "#/club/post/"+p.id;
+    a.className = "mcard"; a.href = "#/club/post/"+encodeURIComponent(p.id);
     a.innerHTML = thumb+'<span class="mt">'+esc(p.title||"Untitled")+'</span><span class="mm">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 '+esc(fmtTs(p.createdAt))+'</span>';
     box.appendChild(a);
   }
@@ -101,27 +165,30 @@ async function showHome(){
 }
 
 async function showPost(id){
+  const sb = sbCfg();
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Post</span></nav>'+
     '<div id="cbBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading\u2026</p></div></div>';
   activateAds();
-  const p = await postGet(id);
+  let p = null;
+  try{ p = sb ? await sbGet(sb, id) : await postGet(id); }
+  catch(e){ viewEl().querySelector("#cbBody").innerHTML = '<div class="bx-err"><h2>Post not found</h2><p>'+esc((e&&e.message)||"Load failed.")+'</p></div>'; return; }
   const body = viewEl().querySelector("#cbBody");
-  if(!p){ body.innerHTML = '<div class="bx-err"><h2>Post not found</h2><p>It may have been deleted on this device.</p></div>'; return; }
+  if(!p || !p.files || !p.files.length){ body.innerHTML = '<div class="bx-err"><h2>Post not found</h2><p>It may have been deleted.</p></div>'; return; }
   const slides = p.files.map((f,i)=>{
-    const url = URL.createObjectURL(new Blob([f.buf], {type:f.type}));
+    const url = fileUrl(f);
     return isVideo(f.type)
-      ? '<div class="cb-slide"><video src="'+url+'" controls playsinline preload="metadata"></video></div>'
-      : '<div class="cb-slide"><img src="'+url+'" alt=""></div>';
+      ? '<div class="cb-slide"><video src="'+esc(url)+'" controls playsinline preload="metadata"></video></div>'
+      : '<div class="cb-slide"><img src="'+esc(url)+'" alt=""></div>';
   }).join("");
   body.innerHTML =
     '<section class="mplay"><div class="cb-slider" id="cbSlider">'+slides+'</div>'+
     '<div class="cb-count"><span id="cbCount">1 / '+p.files.length+'</span><span class="mut">swipe \u2039 \u203a</span></div></section>'+
     '<section class="bx-whead"><h1>'+esc(p.title||"Untitled")+'</h1>'+
-    '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+'</p>'+
+    '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+(sb?" \u2022 shared":"")+'</p>'+
     '<div class="bx-mbar"><div class="bx-mbar-l"></div><div class="bx-mbar-r">'+
     '<a class="pill-btn" href="#/club/upload">+ Upload</a>'+
-    '<button class="pill-btn" id="cbDel">Delete</button>'+
+    (sb?"":'<button class="pill-btn" id="cbDel">Delete</button>')+
     '</div></div></section>';
   const slider = document.getElementById("cbSlider");
   const count = document.getElementById("cbCount");
@@ -132,16 +199,18 @@ async function showPost(id){
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
-  document.getElementById("cbDel").onclick = ()=>{
+  const delBtn = document.getElementById("cbDel");
+  if(delBtn) delBtn.onclick = ()=>{
     if(!window.confirm("Delete this post from this device?")) return;
     postDel(p.id).then(()=>{ location.hash = "#/club/"; });
   };
 }
 
 function showUpload(){
+  const sb = sbCfg();
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Upload</span></nav>'+
-    '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Photos & videos \u2022 saved on this device \u2022 time auto-recorded</p></section>'+
+    '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Photos & videos \u2022 '+(sb?"shared board \u2022 everyone sees it":"saved on this device")+' \u2022 time auto-recorded</p></section>'+
     '<section class="bx-about"><div class="bx-about-main">'+
     '<label class="cb-lbl" for="cbTitle">Title</label>'+
     '<input class="cb-input" id="cbTitle" type="text" maxlength="80" placeholder="e.g. Friday night dump" autocomplete="off">'+
@@ -177,12 +246,25 @@ function showUpload(){
       if(!recs.length){ msg.innerHTML = '<p class="bx-warn">Nothing usable was selected.</p>'; btn.disabled = false; return; }
       const title = (document.getElementById("cbTitle").value||"").trim().slice(0,80) || "Untitled";
       const id = "p"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
-      const f = kvFolder();
-      if(!f) throw new Error("Storage unavailable (kv-plugin). Reload and try again.");
-      await f.set("post:"+id, { id:id, title:title, createdAt:Date.now(), files:recs });
-      const ids = await idxRead();
-      ids.unshift(id); await idxWrite(ids);
-      location.hash = "#/club/post/"+id;
+      const sb = sbCfg();
+      if(sb){
+        msg.innerHTML = '<p class="mut">Uploading 0/'+recs.length+' to shared board\u2026</p>';
+        const media = [];
+        for(let i=0;i<recs.length;i++){
+          const blob = new Blob([recs[i].buf], { type: recs[i].type });
+          const url = await sbUploadFile(sb, id, i, blob, recs[i].name, recs[i].type);
+          media.push({ name: recs[i].name, type: recs[i].type, size: recs[i].size, url: url });
+          msg.innerHTML = '<p class="mut">Uploading '+(i+1)+'/'+recs.length+' to shared board\u2026</p>';
+        }
+        await sbInsert(sb, { id:id, title:title, files:media });
+      }else{
+        const f = kvFolder();
+        if(!f) throw new Error("Storage unavailable (kv-plugin). Reload and try again.");
+        await f.set("post:"+id, { id:id, title:title, createdAt:Date.now(), files:recs });
+        const ids = await idxRead();
+        ids.unshift(id); await idxWrite(ids);
+      }
+      location.hash = "#/club/post/"+encodeURIComponent(id);
     }catch(e){
       msg.innerHTML = '<p class="bx-warn">'+esc((e&&e.message)||"Upload failed.")+'</p>';
       btn.disabled = false;
