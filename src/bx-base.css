@@ -284,6 +284,8 @@ h2 small{color:var(--mut);margin-left:6px;font-size:13px;font-weight:600}
 .cb-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:180px}
 .cb-slide video,.cb-slide img{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;background:#000;margin:0 auto}
 .cb-count{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;flex-wrap:wrap}
+/* PinayClub18+ uploads are view-only: kill long-press/drag save callouts */
+.cb-slide video,.cb-slide img,.cb-grid .mp video,.cb-grid .mp img{-webkit-touch-callout:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 /* Popup dialogs (age gate, credit, upload progress): kept here in the versioned
    stylesheet so they render even if the phone holds a stale cached copy of "/" HTML */
 .esm-cred-bg{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,.45);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
@@ -843,3 +845,5 @@ html[data-theme="light"] .tv-epchip.on{color:#fff}
 html[data-theme="light"] .sf-dd{box-shadow:0 12px 30px rgba(15,27,45,.15)}
 html[data-theme="light"] .sf-dd-item:hover,
 html[data-theme="light"] .sf-dd-item.sel{color:var(--fg)}
+
+.esm-gate-cred{color:var(--mut);font-size:12px;margin-top:22px;text-align:center}

@@ -167,14 +167,16 @@ async function showHome(){
     if(!url) continue;
     const mediaStyle = "width:100%;height:100%;object-fit:cover;display:block;background:#000";
     const thumb = isVideo(f0.type)
-      ? '<span class="mp" style="aspect-ratio:1/1"><video src="'+esc(url)+'" muted playsinline preload="metadata" style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span></span>'
-      : '<span class="mp" style="aspect-ratio:1/1"><img src="'+esc(url)+'" alt="" loading="lazy" style="'+mediaStyle+'"></span>';
+      ? '<span class="mp" style="aspect-ratio:1/1"><video src="'+esc(url)+'" muted playsinline preload="metadata" controlsList="nodownload" disablepictureinpicture style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span></span>'
+      : '<span class="mp" style="aspect-ratio:1/1"><img src="'+esc(url)+'" alt="" loading="lazy" draggable="false" style="'+mediaStyle+'"></span>';
     const a = document.createElement("a");
     a.className = "mcard"; a.href = "#/club/post/"+encodeURIComponent(p.id);
     a.innerHTML = thumb+'<span class="mt">'+esc(p.title||"Untitled")+'</span><span class="mm">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 '+esc(fmtTs(p.createdAt))+'</span>';
     box.appendChild(a);
   }
   if(!box.children.length) grid.innerHTML = '<div class="bx-err"><h2>No uploads yet</h2><p>Tap <b>+ Upload</b> to add photos & videos.</p></div>';
+  // view-only: block long-press / right-click save menu on uploads
+  box.addEventListener("contextmenu",(e)=>{ e.preventDefault(); });
 }
 
 async function showPost(id){
@@ -191,8 +193,8 @@ async function showPost(id){
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     return isVideo(f.type)
-      ? '<div class="cb-slide"><video src="'+esc(url)+'" controls playsinline preload="metadata"></video></div>'
-      : '<div class="cb-slide"><img src="'+esc(url)+'" alt=""></div>';
+      ? '<div class="cb-slide"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload"></video></div>'
+      : '<div class="cb-slide"><img src="'+esc(url)+'" alt="" draggable="false"></div>';
   }).join("");
   body.innerHTML =
     '<section class="mplay"><div class="cb-slider" id="cbSlider">'+slides+'</div>'+
@@ -212,6 +214,8 @@ async function showPost(id){
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
+  // view-only: block long-press / right-click save menu on uploads
+  slider.addEventListener("contextmenu",(e)=>{ e.preventDefault(); });
   // any rotation left by older builds is cleared so the true frame always shows
   try{
     slider.querySelectorAll(".cb-slide video,.cb-slide img").forEach(m=>{ m.style.transform = ""; });
