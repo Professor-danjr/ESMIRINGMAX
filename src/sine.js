@@ -237,9 +237,10 @@ async function renderWatch(d, type, id, qp, t){
     '<select class="sn-select" id="snServer" aria-label="Server">'+SERVERS.map(x=>'<option value="'+esc(x[0])+'"'+(x[0]===server?" selected":"")+'>'+esc(x[0])+'</option>').join("")+'</select>'+
     '<button class="src-btn" id="snNext" title="Next server">\u203a</button>'+
     '<button class="src-btn" id="snAuto" title="Auto-find a working server">AUTO</button>'+
+    '<button class="src-btn" id="snReload" title="Reload player (use if it says unavailable after seeking)">\u21bb</button>'+
     '<a class="src-btn" href="'+esc(dlUrl)+'" target="_blank" rel="noopener" title="Download">\u2b73</a></div>'+
     '<div id="snAutoBox" hidden></div>'+
-    '<div class="bx-note"><p class="mut">Server <b id="snSrvName">'+esc(server)+'</b> \u2022 Azute is the default. Tap AUTO to auto-test servers until one plays, or \u203a for the next one.</p></div>'+
+    '<div class="bx-note"><p class="mut">Server <b id="snSrvName">'+esc(server)+'</b> \u2022 Azute is the default. Tap AUTO to auto-test, \u203a for next, \u21bb to reload the player if it says unavailable after seeking.</p></div>'+
     '</div></div></section>'+
     adsPlayer()+
     '<section class="sn-head" style="background-image:url(\''+esc(backdrop)+'\')"><div class="sn-head-sh"></div>'+
@@ -262,6 +263,14 @@ async function renderWatch(d, type, id, qp, t){
   document.getElementById("snServer").onchange = ev => { autoEnd(); badUnmark(type,id,ev.target.value); applySrv(ev.target.value); };
   document.getElementById("snPrev").onclick = ()=>stepTo(-1);
   document.getElementById("snNext").onclick = ()=>stepTo(1);
+  document.getElementById("snReload").onclick = ()=>{
+    autoEnd();
+    const f = document.querySelector("#snStage iframe");
+    if(!f) return;
+    const s = f.src;
+    f.src = "about:blank";
+    setTimeout(()=>{ f.src = s; }, 150);
+  };
   const applySrv = name => {
     setServer(name);
     document.getElementById("snSrvName").textContent = name;
