@@ -222,8 +222,24 @@ async function showPost(id){
     rot = (rot+90)%360;
     try{ localStorage.setItem("esm_rot_"+id, String(rot)); }catch(e){}
     applyRot();
+    paintRot();
   };
+  const paintRot = ()=>{
+    const b = document.getElementById("cbRot");
+    if(b) b.textContent = (rot%360===0) ? "Rotate 90" : ("Rotate "+rot+"deg - tap to reset");
+  };
+  paintRot();
   slider._rt = setTimeout(applyRot, 600);
+  // re-apply once real dimensions arrive (slow networks: metadata lands after first paint)
+  slider.querySelectorAll(".cb-slide video").forEach(v=>{
+    v.addEventListener("loadedmetadata", applyRot);
+  });
+  slider.querySelectorAll(".cb-slide img").forEach(im=>{
+    if(!im.complete) im.addEventListener("load", applyRot);
+  });
+  // re-fit on rotation of the phone itself; self-cleans when leaving the post
+  const onRs = ()=>{ if(!slider.isConnected){ window.removeEventListener("resize", onRs); return; } applyRot(); };
+  window.addEventListener("resize", onRs);
   const delBtn = document.getElementById("cbDel");
   if(delBtn) delBtn.onclick = ()=>{
     if(!window.confirm("Delete this post from this device?")) return;
