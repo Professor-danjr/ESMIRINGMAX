@@ -216,15 +216,15 @@ function showUpload(){
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Upload</span></nav>'+
     '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Photos & videos \u2022 '+(sb?"shared board \u2022 everyone sees it":"saved on this device")+' \u2022 time auto-recorded</p></section>'+
-    '<section class="bx-about"><div class="bx-about-main">'+
+    '<section class="cb-form">'+
     '<label class="cb-lbl" for="cbTitle">Title</label>'+
     '<input class="cb-input" id="cbTitle" type="text" maxlength="80" placeholder="e.g. Friday night dump" autocomplete="off">'+
     '<label class="cb-lbl" for="cbFiles">Photos / videos (multiple OK, video max 150MB each)</label>'+
     '<input class="cb-input" id="cbFiles" type="file" accept="image/*,video/*" multiple>'+
     '<div class="cb-prev" id="cbPrev"></div>'+
     '<div class="bx-note" id="cbMsg" hidden></div>'+
-    '<button class="sn-watch" id="cbGo" style="border:0;cursor:pointer">Upload now</button>'+
-    '</div></section>';
+    '<button class="sn-watch" id="cbGo" style="border:0;cursor:pointer;display:block;width:100%">Upload now</button>'+
+    '</section>';
   activateAds();
   const fi = document.getElementById("cbFiles"), prev = document.getElementById("cbPrev");
   fi.onchange = ()=>{
