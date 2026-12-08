@@ -42,6 +42,11 @@ body.sn-mode .sn-bnav{display:flex}
 .esm-gate-dots{display:flex;gap:7px;justify-content:center;margin-top:2px}
 .esm-gate-dots button{width:7px;height:7px;border-radius:50%;border:0;background:var(--line);padding:0;cursor:pointer}
 .esm-gate-dots button.on{background:var(--acc2);transform:scale(1.25)}
+/* online users counter */
+.esm-online{display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;font-weight:700;color:var(--mut);margin:6px 0 0}
+.esm-online .esm-dot{width:8px;height:8px;border-radius:50%;background:#22c55e;box-shadow:0 0 8px #22c55e;animation:esmBlink 1.6s ease-in-out infinite}
+@keyframes esmBlink{50%{opacity:.35}}
+.esm-online b{color:#22c55e;font-weight:800}
 .esm-gate-cred{color:var(--mut);font-size:12px;margin-top:22px}
 .src-btn{text-decoration:none}
 .esm-ad{margin:10px auto;max-width:100%;text-align:center;overflow:hidden}
@@ -170,4 +175,5 @@ body.has-sticky{padding-bottom:190px}
 <script src="src/credit.js"></script>
 <script src="src/sine.js"></script>
 <script src="src/club.js"></script>
+<script src="src/presence.js"></script>
 <script src="src/app.js"></script>
