@@ -135,7 +135,10 @@ function renderWatchWatch(doc,path,watch){
 }
 function buildTheater(watch,isV,path){
   const bar=document.getElementById("bxSrcBar"), stage=document.getElementById("bxStage"), note=document.getElementById("bxNote");
-  const sources=(watch.sources||[]).filter(s=>s&&s.url);
+  const sources=((watch.sources||[]).filter(s=>s&&s.url)).slice();
+  // default server priority: HLS (blue) first, then MP4, then embeds
+  const PREF={hls:0,mp4:1,iframe:2};
+  sources.sort((a,b)=>((PREF[a.type]!==undefined?PREF[a.type]:9)-(PREF[b.type]!==undefined?PREF[b.type]:9)));
   if(!sources.length){ note.innerHTML='<p class="bx-warn">No playable sources found.</p>'; return; }
   sources.forEach((s,i)=>{
     const b=document.createElement("button"); b.type="button"; b.className="src-btn"+(i===0?" act":""); b.textContent=(s.label||s.type||("S"+(i+1))).toUpperCase()+(s.quality?" "+s.quality:"");
@@ -194,12 +197,32 @@ function renderMainDoc(doc,path){
   $$(".nav a").forEach(a=>{ const h=a.getAttribute("href")||""; a.classList.toggle("on", ("#"+path)===h||(path==="/"&&h==="#/")); });
 }
 
+// ---------- Entry gate (choose-your-cinema cards on fresh open) ----------
+function renderGate(){
+  destroyHls(); window.scrollTo({top:0}); setNav("/");
+  const sineUrl=(((window.ESM_STACK||{}).SINE_URL)||"").trim();
+  let sineCard="";
+  if(sineUrl){
+    const href=sineUrl.startsWith("/")?("#"+sineUrl):sineUrl;
+    const ext=sineUrl.startsWith("/")?"":' target="_blank" rel="noopener"';
+    sineCard='<a class="esm-gate-card" href="'+esc(href)+'"'+ext+'><img src="src/images/sinecenter.jpg" alt="SineCenter"><span>SINECENTER</span><small>Tap to enter &rsaquo;</small></a>';
+  }
+  viewEl().innerHTML=(window.ESM_Ads?ESM_Ads.slot("top"):"")+
+    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p></div><div class="esm-gate-cards">'+
+    '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
+    sineCard+'</div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno</p></div>';
+  try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
+}
+
 // ---------- Router ----------
 let navToken=0;
 async function route(){
   const t=++navToken; const path=hashPath().split("?")[0]||"/"; const qs=hashPath().includes("?")?hashPath().slice(hashPath().indexOf("?")):"";
+  try{ if((path==="/"||path==="")&&!qs&&!sessionStorage.getItem("esm_gated")){ sessionStorage.setItem("esm_gated","1"); renderGate(); return; } }catch(e){}
   destroyHls(); window.scrollTo({top:0});
   setNav(path);
+  // SineCenter (in-app Cineby clone)
+  if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
   // search page? /?s=
   if((path==="/"&&qs.includes("s="))||path.startsWith("/search")){ return routeSearch(path+qs); }
   skeleton("Loading "+path+" …");

@@ -7,6 +7,7 @@ window.ESM_STACK = {
   SUPABASE_ANON_KEY: "",         // public anon key (never service key)
   LIVEKIT_URL: "",               // e.g. "wss://your-project.livekit.cloud"
   LIVEKIT_TOKEN_ENDPOINT: "",    // your token server, POST {room, identity} -> {token}
+  SINE_URL: "/sine/",  // partner site for the SineCenter gate card: internal "/path" or full https URL. Empty = card hidden.
   ADS: {
     // Paste any ad-network code snippets here (AdSense, Adsterra, Monetag...).
     // Empty = that slot stays hidden. Backticks below let you paste code as-is.
