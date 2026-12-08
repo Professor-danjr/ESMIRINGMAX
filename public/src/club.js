@@ -192,6 +192,7 @@ async function showPost(id){
     '<section class="bx-whead"><h1>'+esc(p.title||"Untitled")+'</h1>'+
     '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+(sb?" \u2022 shared":"")+'</p>'+
     '<div class="bx-mbar"><div class="bx-mbar-l"></div><div class="bx-mbar-r">'+
+    '<button class="pill-btn" id="cbFs">Fullscreen</button>'+
     '<a class="pill-btn" href="#/club/upload">+ Upload</a>'+
     (sb?"":'<button class="pill-btn" id="cbDel">Delete</button>')+
     '</div></div></section>';
@@ -244,6 +245,40 @@ async function showPost(id){
   if(delBtn) delBtn.onclick = ()=>{
     if(!window.confirm("Delete this post from this device?")) return;
     postDel(p.id).then(()=>{ location.hash = "#/club/"; });
+  };
+  // fullscreen + landscape lock: one tap turns a landscape video full-screen
+  // even while the phone is held portrait (browsers require a tap; auto is blocked)
+  if(!window._esmFsHook){
+    window._esmFsHook = true;
+    document.addEventListener("fullscreenchange", ()=>{
+      if(!document.fullscreenElement && screen.orientation && screen.orientation.unlock){
+        try{ screen.orientation.unlock(); }catch(e){}
+      }
+    });
+  }
+  const fsBtn = document.getElementById("cbFs");
+  if(fsBtn) fsBtn.onclick = async ()=>{
+    try{
+      if(document.fullscreenElement){
+        await document.exitFullscreen();
+        return;
+      }
+      const w = slider.clientWidth||1;
+      const i = Math.min(p.files.length-1, Math.max(0, Math.round(slider.scrollLeft/w)));
+      const slide = slider.querySelectorAll(".cb-slide")[i];
+      const media = slide ? (slide.querySelector("video")||slide.querySelector("img")) : null;
+      // fullscreen always shows the true (unrotated) frame; clear any manual rotate
+      rot = 0;
+      try{ localStorage.removeItem("esm_rot_"+id); }catch(e){}
+      applyRot();
+      paintRot();
+      const el = media || slide || slider;
+      if(el.webkitEnterFullscreen && !el.requestFullscreen){ el.webkitEnterFullscreen(); return; }
+      if(el.requestFullscreen) await el.requestFullscreen();
+      if(screen.orientation && screen.orientation.lock){
+        try{ await screen.orientation.lock("landscape"); }catch(e){}
+      }
+    }catch(e){}
   };
 }
 
