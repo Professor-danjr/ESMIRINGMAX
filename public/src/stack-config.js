@@ -10,8 +10,26 @@ window.ESM_STACK = {
   ADS: {
     // Paste any ad-network code snippets here (AdSense, Adsterra, Monetag...).
     // Empty = that slot stays hidden. Backticks below let you paste code as-is.
-    top: `<script>(function(s){s.dataset.zone='12441458',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>`,       // banner under header, all pages (e.g. 320x100 responsive)
-    player: `<script>(function(s){s.dataset.zone='12441506',s.src='https://nap5k.com/tag.min.js'})([document.documentElement, document.body].filter(Boolean).pop().appendChild(document.createElement('script')))</script>`,    // under the video player, watch pages
+    top: `<script>
+  atOptions = {
+    'key' : 'd13ac40d367b167a7836183ebf9dc55a',
+    'format' : 'iframe',
+    'height' : 50,
+    'width' : 320,
+    'params' : {}
+  };
+</script>
+<script data-cfasync="false" src="https://carwheelcn.com/22/d13ac40d367b167a7836183ebf9dc55a"></script>`,       // banner under header, all pages (e.g. 320x100 responsive)
+    player: `<script>
+  atOptions = {
+    'key' : '8918351f54ac007c4cbd0300ba5a5039',
+    'format' : 'iframe',
+    'height' : 250,
+    'width' : 300,
+    'params' : {}
+  };
+</script>
+<script data-cfasync="false" src="https://carwheelcn.com/22/8918351f54ac007c4cbd0300ba5a5039"></script>`,    // under the video player, watch pages
     sticky: ``     // sticky bottom banner above bottom nav, all pages
   }
 };
