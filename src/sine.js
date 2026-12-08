@@ -236,11 +236,9 @@ async function renderWatch(d, type, id, qp, t){
     '<div class="sn-bar"><button class="src-btn" id="snPrev" title="Previous server">\u2039</button>'+
     '<select class="sn-select" id="snServer" aria-label="Server">'+SERVERS.map(x=>'<option value="'+esc(x[0])+'"'+(x[0]===server?" selected":"")+'>'+esc(x[0])+'</option>').join("")+'</select>'+
     '<button class="src-btn" id="snNext" title="Next server">\u203a</button>'+
-    '<button class="src-btn" id="snAuto" title="Auto-find a working server">AUTO</button>'+
-    '<button class="src-btn" id="snReload" title="Reload player (use if it says unavailable after seeking)">\u21bb</button>'+
-    '<a class="src-btn" href="'+esc(dlUrl)+'" target="_blank" rel="noopener" title="Download">\u2b73</a></div>'+
-    '<div id="snAutoBox" hidden></div>'+
-    '<div class="bx-note"><p class="mut">Server <b id="snSrvName">'+esc(server)+'</b> \u2022 Azute is the default. Tap AUTO to auto-test, \u203a for next, \u21bb to reload the player if it says unavailable after seeking.</p></div>'+
+    '<button class="src-btn" id="snReloadBtn" title="Reload player">RELOAD</button>'+
+    '<a class="src-btn" href="'+esc(dlUrl)+'" target="_blank" rel="noopener" title="Download">DL</a></div>'+
+    '<div class="bx-note"><p class="mut">Server <b id="snSrvName">'+esc(server)+'</b> \u2022 Azute is the default. Tap \u203a for the next one. If the player says unavailable, tap RELOAD.</p></div>'+
     '</div></div></section>'+
     adsPlayer()+
     '<section class="sn-head" style="background-image:url(\''+esc(backdrop)+'\')"><div class="sn-head-sh"></div>'+
@@ -254,71 +252,27 @@ async function renderWatch(d, type, id, qp, t){
 
   const nIdx = () => { const v = document.getElementById("snServer").value; const i = NEXT_ORDER.indexOf(v); return i<0?0:i; };
   function stepTo(dir){ // manual step: departed server = failed here, remember it
-    autoEnd();
     const cur = document.getElementById("snServer").value;
     badMark(type, id, cur);
     const n = NEXT_ORDER[(nIdx()+dir+NEXT_ORDER.length)%NEXT_ORDER.length];
     applySrv(n); document.getElementById("snServer").value = getServer();
   }
-  document.getElementById("snServer").onchange = ev => { autoEnd(); badUnmark(type,id,ev.target.value); applySrv(ev.target.value); };
+  document.getElementById("snServer").onchange = ev => { badUnmark(type,id,ev.target.value); applySrv(ev.target.value); };
   document.getElementById("snPrev").onclick = ()=>stepTo(-1);
   document.getElementById("snNext").onclick = ()=>stepTo(1);
-  document.getElementById("snReload").onclick = ()=>{
-    autoEnd();
+  function snReloadPlayer(){
     const f = document.querySelector("#snStage iframe");
     if(!f) return;
     const s = f.src;
     f.src = "about:blank";
     setTimeout(()=>{ f.src = s; }, 150);
-  };
+  }
+  document.getElementById("snReloadBtn").onclick = snReloadPlayer;
   const applySrv = name => {
     setServer(name);
     document.getElementById("snSrvName").textContent = name;
     const base = serverUrl(name);
     document.querySelector("#snStage iframe").src = isSeries ? embTV(name,base,id,s,e,poster,type) : embMovie(name,base,id,poster);
-  };
-  // AUTO-test: cycle servers until the user confirms one plays
-  let autoTimer = 0, autoOrder = [];
-  const autoPos = { i: 0 };
-  const autoBox = document.getElementById("snAutoBox"), autoBtn = document.getElementById("snAuto");
-  function autoEnd(msg){
-    clearTimeout(autoTimer); autoTimer = 0; autoOrder = []; autoPos.i = 0;
-    autoBtn.textContent = "AUTO"; autoBtn.classList.remove("on");
-    if(msg){ autoBox.innerHTML = '<p class="mut">'+esc(msg)+'</p>'; autoBox.hidden = false; }
-    else autoBox.hidden = true;
-  }
-  function autoShow(){
-    const name = autoOrder[autoPos.i];
-    document.getElementById("snServer").value = name;
-    document.getElementById("snSrvName").textContent = name;
-    const base = serverUrl(name);
-    document.querySelector("#snStage iframe").src = isSeries ? embTV(name,base,id,s,e,poster,type) : embMovie(name,base,id,poster);
-    autoBox.innerHTML = '<div class="sn-auto"><p class="mut">AUTO-TESTING <b>'+esc(name)+'</b> ('+(autoPos.i+1)+'/'+autoOrder.length+'): if the video plays here, tap STOP. Otherwise wait or tap SKIP.</p>'+
-      '<div class="sn-auto-btns"><button class="src-btn" id="snAutoStop">STOP \u2013 keep this one</button><button class="src-btn" id="snAutoSkip">SKIP \u203a</button></div></div>';
-    autoBox.hidden = false;
-    document.getElementById("snAutoStop").onclick = ()=>{
-      const keep = autoOrder[autoPos.i]; autoEnd();
-      badUnmark(type, id, keep);
-      setServer(keep);
-      document.getElementById("snSrvName").textContent = keep;
-      autoBox.innerHTML = '<p class="mut">Locked to server <b>'+esc(keep)+'</b>. Enjoy watching!</p>'; autoBox.hidden = false;
-    };
-    document.getElementById("snAutoSkip").onclick = ()=>{ clearTimeout(autoTimer); autoStep(); };
-    clearTimeout(autoTimer);
-    autoTimer = setTimeout(autoStep, 12000);
-  }
-  function autoStep(){
-    badMark(type, id, autoOrder[autoPos.i]); // left without STOP = not confirmed here
-    autoPos.i++;
-    if(autoPos.i >= autoOrder.length){ autoEnd("Tried every server \u2014 none confirmed. Pick one manually with \u2039 \u203a."); return; }
-    autoShow();
-  }
-  autoBtn.onclick = ()=>{
-    if(autoOrder.length){ autoEnd(); return; } // tap AUTO again = cancel
-    const cur = nIdx();
-    autoOrder = []; for(let k=0;k<NEXT_ORDER.length;k++) autoOrder.push(NEXT_ORDER[(cur+k)%NEXT_ORDER.length]);
-    autoPos.i = 0; autoBtn.textContent = "STOP AUTO"; autoBtn.classList.add("on");
-    autoShow();
   };
   viewEl().querySelectorAll("[data-sn-season]").forEach(b=>{ b.onclick = ()=>{ location.hash = "#/sine/watch/"+type+"/"+id+"?s="+b.getAttribute("data-sn-season")+"&e=1"; }; });
 
