@@ -229,10 +229,15 @@ function renderGate(){
     '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p><p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p><p class="esm-online" hidden><span class="esm-dot"></span><b data-online-count>connecting&#8230;</b></p></div><div class="esm-gate-cards" id="esmGateCards">'+
     '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
     sineCard+
-    '<a class="esm-gate-card" href="#/club/"><img src="src/images/club.jpg" alt="PinayClub18+"><span>PINAYCLUB18+</span><small>Tap to enter &rsaquo;</small></a>'+
+    '<a class="esm-gate-card" id="esmGateClub" href="#/club/"><img src="src/images/club.jpg" alt="PinayClub18+"><span>PINAYCLUB18+</span><small>Tap to enter &rsaquo;</small></a>'+
     '</div><div class="esm-gate-dots" id="esmGateDots"></div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno \u2022 '+(window.ESM_BUILD||"")+'</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   gateCoverflow();
+  // PinayClub18+ card always asks "Are you 18?" on every tap
+  const gc=document.getElementById("esmGateClub");
+  if(gc) gc.addEventListener("click",(e)=>{
+    if(window.ESM_Club && window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); }
+  });
 }
 
 // ---------- Gate coverflow slider: center card magnified + warped ----------

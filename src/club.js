@@ -350,7 +350,7 @@ function ageRemember(){
   try{ localStorage.setItem("esm_age_ok","1"); }catch(e){}
   try{ sessionStorage.setItem("esm_age_ok","1"); }catch(e){}
 }
-function ageGate(){
+function ageGate(onYes){
   const old = document.getElementById("esmAge");
   if(old) old.remove();
   const bg = document.createElement("div");
@@ -364,11 +364,16 @@ function ageGate(){
     + '<button type="button" id="esmAgeNo">No, take me back</button></div>';
   document.body.appendChild(bg);
   document.getElementById("esmAgeYes").onclick = ()=>{
-    ageRemember();
     bg.remove();
+    if(onYes){ try{ onYes(); }catch(e){} return; }
+    ageRemember();
     route(hashPath());
   };
   document.getElementById("esmAgeNo").onclick = ()=>{ bg.remove(); location.hash = "#/"; };
+}
+// every tap on the gate card asks again; inside navigation stays smooth (session memory)
+function gateEntry(){
+  ageGate(()=>{ ageRemember(); location.hash = "#/club/"; });
 }
 
 // ---------- router entry ----------
@@ -388,5 +393,5 @@ function route(path){
   if(m) return showPost(m[1]), true;
   return showHome(), true;
 }
-window.ESM_Club = { route:route };
+window.ESM_Club = { route:route, gateEntry:gateEntry };
 })();
