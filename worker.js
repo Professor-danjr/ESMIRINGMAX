@@ -35,6 +35,12 @@ export default {
         const h = new Headers(resp.headers);
         h.set("content-type", "text/html; charset=utf-8");
         h.set("access-control-allow-origin", "*");
+        h.set("cache-control", "no-store"); // html always fresh: phones pick up fixes on normal reload
+        return new Response(await resp.arrayBuffer(), { status: resp.status, headers: h });
+      }
+      if (url.searchParams.get("v")) {
+        const h = new Headers(resp.headers); // versioned assets (?v=13) are immutable
+        h.set("cache-control", "public, max-age=31536000, immutable");
         return new Response(await resp.arrayBuffer(), { status: resp.status, headers: h });
       }
       return resp;

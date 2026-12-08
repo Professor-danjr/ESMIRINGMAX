@@ -273,7 +273,18 @@ function showUpload(){
 }
 
 // ---------- 18+ age gate ----------
-function ageOk(){ try{ return localStorage.getItem("esm_age_ok")==="1"; }catch(e){ return false; } }
+let ageMem = false; // in-memory fallback when browser storage is blocked (e.g. Brave shields)
+function ageOk(){
+  if(ageMem) return true;
+  try{ if(localStorage.getItem("esm_age_ok")==="1"){ ageMem = true; return true; } }catch(e){}
+  try{ if(sessionStorage.getItem("esm_age_ok")==="1"){ ageMem = true; return true; } }catch(e){}
+  return false;
+}
+function ageRemember(){
+  ageMem = true;
+  try{ localStorage.setItem("esm_age_ok","1"); }catch(e){}
+  try{ sessionStorage.setItem("esm_age_ok","1"); }catch(e){}
+}
 function ageGate(){
   const old = document.getElementById("esmAge");
   if(old) old.remove();
@@ -288,7 +299,7 @@ function ageGate(){
     + '<button type="button" id="esmAgeNo">No, take me back</button></div>';
   document.body.appendChild(bg);
   document.getElementById("esmAgeYes").onclick = ()=>{
-    try{ localStorage.setItem("esm_age_ok","1"); }catch(e){}
+    ageRemember();
     bg.remove();
     route(hashPath());
   };
