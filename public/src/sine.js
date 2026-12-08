@@ -8,24 +8,10 @@ const yearOf = d => (d||"").slice(0,4);
 const LS_SERVER = "esm_sine_server", LS_VIEWED = "esm_sine_viewed", LS_CW = "esm_sine_cw";
 
 // server list cloned from Cineby (Azute = default, as requested)
+// server list: only Azute (default) + Vidsrc HD (fallback), per user request
 const SERVERS = [
- ["Brelix","https://vidsrc.party"],["Vidsrc HD","https://braflix.dev/embed"],
- ["Vidads","https://vidstuck.cc/embed"],["Braflix","https://api.cineby.homes/embed"],
- ["Bolt","https://vidbolt.xyz"],["Azute","https://vidrock.to"],
- ["Vid","https://embed.wplay.me/embed"],["Mist","https://play.xpass.top/e"],
- ["Peach","https://peachify.net/embed"],["Nest","https://vidnest.fun"],
- ["Pass","https://vidcore.net"],["Mistify","https://vaplayer.ru/embed"],
- ["Simplify","https://zxcstream.cc/player"],["Cine","https://cinesrc.st/embed"],
- ["Vidmux","https://vidlux.site/embed"],["Diablo","https://vsembed.ru/embed"],
- ["Italian","https://vixsrc.to"],["Vidind","https://player.vidify.top/embed"],
- ["Main","https://player.vidzee.wtf/embed"],["Vidlink","https://vidlink.pro"],
- ["Nero","https://vidfast.pro"],["Flixify","https://vidflix.club"],
- ["Astra","https://vidsrc.su/embed"],["Vidplay","https://vidsrc.cc/v2/embed"],
- ["Hindi","https://www.viduki.net/1"],["Vidsrc","https://vidsrc2.ru/embed"],
- ["2embed","https://www.2embed.stream/embed"],["PrimeWire","https://primesrc.me/embed"],
- ["French","https://frembed.pics/api"],["French No Ads","https://zenix.mom/embed"],
- ["Club","https://moviesapi.to"],["Sage","https://111movies.com"],
- ["Aura","https://player.autoembed.app/embed"],["Portuguese","https://superflixapi.beer"]
+ ["Azute","https://vidrock.to"],
+ ["Vidsrc HD","https://braflix.dev/embed"]
 ];
 const JM_PRIME = "&third_party_fallback=true&server_order=PrimeVid,Voe,Dood";
 // fallback order: Azute first, Vidsrc HD second, then the rest (user request)
