@@ -184,6 +184,24 @@ function buildTheater(watch,isV,path){
   const fac=document.getElementById("bxFacade"); if(fac) fac.onclick=()=>playIdx(0,false); else playIdx(0,false);
 }
 
+// ---------- Cinema switcher (VMX <-> SineCenter dropdown on inner pages) ----------
+function cinemaBarHtml(active){
+  const isSine = active === "sine";
+  return '<div class="sn-switch"><label for="esmCinemaSel">Cinema:</label>'+
+    '<select class="sn-cinsel" id="esmCinemaSel">'+
+    '<option value="/movies/vmx/"'+(isSine?"":" selected")+'>VMX</option>'+
+    '<option value="/sine/"'+(isSine?" selected":"")+'>SineCenter</option>'+
+    '</select></div>';
+}
+window.ESM_cinemaBar = cinemaBarHtml;
+function initCinemaBar(){
+  document.addEventListener("change",e=>{
+    const s = e.target && e.target.id === "esmCinemaSel" ? e.target : null;
+    if(!s || !s.value) return;
+    go(s.value);
+  });
+}
+
 // ---------- Generic list/home render (reuse original main) ----------
 function renderMainDoc(doc,path){
   const main=doc.querySelector("main"); if(!main) throw new Error("No <main> in "+path);
@@ -191,7 +209,7 @@ function renderMainDoc(doc,path){
   // Continue-watching rail on home
   let cw="";
   if(path==="/"||path==="/movies/"||!doc.querySelector("[data-player-box]")) cw=cwRailHtml();
-  viewEl().innerHTML = (window.ESM_Ads?ESM_Ads.slot("top"):"") + cw + main.innerHTML;
+  viewEl().innerHTML = (window.ESM_Ads?ESM_Ads.slot("top"):"") + cinemaBarHtml("vmx") + cw + main.innerHTML;
   const c=document.getElementById("bxCwClear"); if(c) c.onclick=()=>{ cwWrite([]); route(); };
   // nav active
   $$(".nav a").forEach(a=>{ const h=a.getAttribute("href")||""; a.classList.toggle("on", ("#"+path)===h||(path==="/"&&h==="#/")); });
@@ -296,5 +314,5 @@ function interceptForms(){
 }
 const _renderMainDoc = renderMainDoc;
 renderMainDoc = function(doc,path){ _renderMainDoc(doc,path); $$("#bxView form").forEach(f=>{ if(f.dataset.bxHooked) return; f.dataset.bxHooked="1"; f.addEventListener("submit",e=>{ e.preventDefault(); const fd=new FormData(f); const qs=new URLSearchParams(fd).toString(); const act=f.getAttribute("action")||path||"/"; go(act+(qs?"?"+qs:"")); }); }); const mi=document.getElementById("bxMobIn"); if(mi&&!mi.dataset.hooked){ mi.dataset.hooked="1"; mi.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go("/?s="+encodeURIComponent(mi.value.trim())); } }); } };
-initTheme(); initSearch(); route();
+initTheme(); initSearch(); initCinemaBar(); route();
 })();

@@ -117,7 +117,7 @@ function errHtml(msg){
 let tok = 0;
 async function showHome(kind){
   const t = ++tok;
-  viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><span>SineCenter</span></nav>'+
+  viewEl().innerHTML = adsTop()+(window.ESM_cinemaBar?window.ESM_cinemaBar("sine"):"")+'<nav class="bc"><a href="#/">Home</a><b>/</b><span>SineCenter</span></nav>'+
     tabsHtml(kind||"home")+searchBarHtml("")+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading SineCenter\u2026</p></div></div>';
   activateAds(); wireSearch("");
   try{
@@ -144,7 +144,7 @@ function wireSearch(initial){
 function goSearch(q){ if(q) location.hash = "#/sine/search?q="+encodeURIComponent(q); }
 async function showSearch(q){
   const t = ++tok;
-  viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Search</span></nav>'+
+  viewEl().innerHTML = adsTop()+(window.ESM_cinemaBar?window.ESM_cinemaBar("sine"):"")+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Search</span></nav>'+
     tabsHtml("")+searchBarHtml(q)+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Searching \u201c'+esc(q)+'\u201d\u2026</p></div></div>';
   activateAds(); wireSearch(q);
   try{
@@ -158,7 +158,7 @@ async function showSearch(q){
 }
 async function showGenre(type, gid){
   const t = ++tok;
-  viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Genre</span></nav>'+
+  viewEl().innerHTML = adsTop()+(window.ESM_cinemaBar?window.ESM_cinemaBar("sine"):"")+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Genre</span></nav>'+
     tabsHtml(type==="series"?"series":"movies")+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading\u2026</p></div></div>';
   activateAds();
   try{
@@ -179,7 +179,7 @@ function qsParse(qs){
 async function showWatch(type, id, qs){
   const t = ++tok;
   const qp = qsParse(qs);
-  viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Loading\u2026</span></nav>'+
+  viewEl().innerHTML = adsTop()+(window.ESM_cinemaBar?window.ESM_cinemaBar("sine"):"")+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Loading\u2026</span></nav>'+
     '<div class="bx-load"><div class="bx-spin"></div><p>Loading\u2026</p></div>';
   activateAds();
   try{
@@ -189,7 +189,7 @@ async function showWatch(type, id, qs){
     const d = j.data;
     viewedPush({id:Number(id), title:d.title, poster:(d.images&&d.images.poster)||"", type:type});
     renderWatch(d, type, id, qp, t);
-  }catch(e){ if(t===tok){ viewEl().innerHTML = adsTop()+errHtml(); activateAds(); wireRetry(()=>showWatch(type,id,qs)); } }
+  }catch(e){ if(t===tok){ viewEl().innerHTML = adsTop()+(window.ESM_cinemaBar?window.ESM_cinemaBar("sine"):"")+errHtml(); activateAds(); wireRetry(()=>showWatch(type,id,qs)); } }
 }
 async function renderWatch(d, type, id, qp, t){
   const isSeries = type === "series";
@@ -229,7 +229,7 @@ async function renderWatch(d, type, id, qp, t){
     '<span class="mut">S'+s+' E'+e+'</span>'+
     '<a class="tv-epbtn tv-epnext" href="#/sine/watch/'+type+'/'+id+'?s='+s+'&e='+(e+1)+'">Next \u203a</a></div>' : "";
 
-  viewEl().innerHTML = adsTop()+
+  viewEl().innerHTML = adsTop()+(window.ESM_cinemaBar?window.ESM_cinemaBar("sine"):"")+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><a href="#/sine/'+(isSeries?"series":"movies")+'">'+(isSeries?"TV Series":"Movies")+'</a><b>/</b><span>'+esc(d.title)+'</span></nav>'+
     '<section class="mplay"><div class="bx-theater"><div class="bx-theater-main">'+
     '<div class="player" id="snStage"><iframe src="'+esc(src)+'" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="'+esc(d.title)+'"></iframe></div>'+
