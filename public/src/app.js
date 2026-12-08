@@ -49,7 +49,7 @@ function fixMain(main){
   return main;
 }
 function skeleton(msg){
-  viewEl().innerHTML = '<div class="bx-load"><div class="bx-spin"></div><p>'+esc(msg||"Loading Bibamax…")+'</p></div>';
+  viewEl().innerHTML = '<div class="bx-load"><div class="bx-spin"></div><p>'+esc(msg||"Loading Bibamax\u2026")+'</p></div>';
 }
 function errBox(path,e){
   viewEl().innerHTML = '<div class="bx-err"><h2>Failed to load</h2><p>Please check your connection and try again.</p><p class="mut"><button class="src-btn" id="bxRetry">Retry</button></p></div>';
@@ -80,7 +80,7 @@ function inAppBanner(){
   if(!inAppBrowser()) return "";
   let u="";
   try{ const x=new URL(location.href.split("#")[0]); u="intent://"+x.host+x.pathname+x.search+"#Intent;scheme=https;end"; }catch(e){}
-  return '<div class="bx-warn" id="esmIab">Nasa Messenger/Facebook browser ka — kung ayaw mag-play, tap <b>&bull;&bull;&bull;</b> sa taas &rarr; <b>Open in browser</b>'+(u?' o <a href="'+esc(u)+'"><b>buksan sa Chrome/browser</b></a>':"")+'. <button type="button" id="esmIabX" aria-label="Close">&times;</button></div>';
+  return '<div class="bx-warn" id="esmIab">Nasa Messenger/Facebook browser ka \u2014 kung ayaw mag-play, tap <b>&bull;&bull;&bull;</b> sa taas &rarr; <b>Open in browser</b>'+(u?' o <a href="'+esc(u)+'"><b>buksan sa Chrome/browser</b></a>':"")+'. <button type="button" id="esmIabX" aria-label="Close">&times;</button></div>';
 }
 function wireInAppBanner(){
   const ix=document.getElementById("esmIabX"); if(ix) ix.onclick=()=>{ const b=document.getElementById("esmIab"); if(b) b.remove(); };
@@ -117,7 +117,7 @@ function renderWatchWatch(doc,path,watch){
     '<nav class="bc"><a href="#/">Home</a><b>/</b><span>'+esc(watch.title)+'</span></nav>'+
     inAppBanner()+
     '<section class="mplay"><div class="bx-theater"><div class="bx-theater-main">'+
-    '<div class="player'+(isV?" vp":"")+'" id="bxStage"><button type="button" class="player-facade" id="bxFacade" style="background-image:url(\''+esc(poster)+'\')"><span class="play-circle"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="play-pill">Watch HD — tap to play</span></button></div>'+
+    '<div class="player'+(isV?" vp":"")+'" id="bxStage"><button type="button" class="player-facade" id="bxFacade" style="background-image:url(\''+esc(poster)+'\')"><span class="play-circle"><svg width="26" height="26" viewBox="0 0 24 24" fill="#fff"><path d="M8 5v14l11-7z"/></svg></span><span class="play-pill">Watch HD \u2014 tap to play</span></button></div>'+
     '<div class="src-bar" id="bxSrcBar"><span class="src-lbl">Server:</span></div>'+
     '<div class="bx-note" id="bxNote"></div>'+
     '</div></div></section>'+
@@ -129,7 +129,7 @@ function renderWatchWatch(doc,path,watch){
   fixMain(viewEl());
   wireInAppBanner();
   // wire watchlist/share
-  const wl=document.getElementById("bxWl"); if(wl) wl.onclick=()=>{ wl.classList.toggle("saved"); wl.textContent=wl.classList.contains("saved")?"✓ Saved":"+ Watchlist"; };
+  const wl=document.getElementById("bxWl"); if(wl) wl.onclick=()=>{ wl.classList.toggle("saved"); wl.textContent=wl.classList.contains("saved")?"\u2713 Saved":"+ Watchlist"; };
   const sh=document.getElementById("bxShare"); if(sh) sh.onclick=()=>{ try{ navigator.clipboard.writeText(location.href); sh.textContent="Link copied!"; setTimeout(()=>sh.textContent="Share",1500);}catch{ sh.textContent=location.href; } };
   buildTheater(watch, isV, path);
 }
@@ -158,9 +158,9 @@ function buildTheater(watch,isV,path){
       return;
     }
     const v=document.createElement("video"); v.controls=true; v.playsInline=true; v.preload="auto"; v.poster=watch.poster||""; stage.appendChild(v);
-    note.innerHTML='<p class="mut">Server <b>'+esc(s.label||s.type)+' '+esc(s.quality||"")+'</b> • <span id="bxStat">loading…</span> • auto-falls-back on error. <a href="'+esc(s.url)+'" target="_blank" rel="noopener">direct file ↗</a></p>';
+    note.innerHTML='<p class="mut">Server <b>'+esc(s.label||s.type)+' '+esc(s.quality||"")+'</b> \u2022 <span id="bxStat">loading\u2026</span> \u2022 auto-falls-back on error. <a href="'+esc(s.url)+'" target="_blank" rel="noopener">direct file \u2197</a></p>';
     const stat=()=>document.getElementById("bxStat");
-    v.addEventListener("error",()=>{ if(stat()) stat().textContent="error — trying next server…"; setTimeout(()=>{ if(cur+1<sources.length) playIdx(cur+1,true); else if(stat()) stat().textContent="all servers failed — try backup STP/BYS/VST or original"; },800); });
+    v.addEventListener("error",()=>{ if(stat()) stat().textContent="error \u2014 trying next server\u2026"; setTimeout(()=>{ if(cur+1<sources.length) playIdx(cur+1,true); else if(stat()) stat().textContent="all servers failed \u2014 try backup STP/BYS/VST or original"; },800); });
     const startAt=(keep>15)?keep:0;
     const begin=()=>{ if(startAt>0){ try{v.currentTime=startAt;}catch{} if(stat()) stat().textContent="resumed "+fmtT(startAt); } v.play().catch(()=>{ if(stat()) stat().textContent="tap play (autoplay blocked)"; }); };
     if(s.type==="hls"){
@@ -170,7 +170,7 @@ function buildTheater(watch,isV,path){
         const h=new window.Hls({maxBufferLength:24,capLevelToPlayerSize:true}); hlsInst=h;
         h.loadSource(s.url); h.attachMedia(v);
         h.on(window.Hls.Events.MANIFEST_PARSED,begin);
-        h.on(window.Hls.Events.ERROR,(_,d)=>{ if(!d||!d.fatal) return; if(stat()) stat().textContent="HLS "+(d.details||d.type)+" — falling back…"; try{h.destroy();}catch{} hlsInst=null; const mp=sources.findIndex(x=>x.type==="mp4"); if(mp>=0&&mp!==cur) playIdx(mp,true); else if(cur+1<sources.length) playIdx(cur+1,true); });
+        h.on(window.Hls.Events.ERROR,(_,d)=>{ if(!d||!d.fatal) return; if(stat()) stat().textContent="HLS "+(d.details||d.type)+" \u2014 falling back\u2026"; try{h.destroy();}catch{} hlsInst=null; const mp=sources.findIndex(x=>x.type==="mp4"); if(mp>=0&&mp!==cur) playIdx(mp,true); else if(cur+1<sources.length) playIdx(cur+1,true); });
       } else { v.src=s.url; v.addEventListener("loadedmetadata",begin,{once:true}); }
     } else { v.src=s.url; v.addEventListener("loadedmetadata",begin,{once:true}); }
     v.addEventListener("playing",()=>{ if(stat()) stat().textContent="playing "+(s.label||"")+" "+(s.quality||""); });
@@ -226,7 +226,7 @@ async function route(){
   if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
   // search page? /?s=
   if((path==="/"&&qs.includes("s="))||path.startsWith("/search")){ return routeSearch(path+qs); }
-  skeleton("Loading "+path+" …");
+  skeleton("Loading "+path+" \u2026");
   try{
     const html=await bxText(path+qs); if(t!==navToken) return;
     const doc=new DOMParser().parseFromString(html,"text/html");
@@ -241,7 +241,7 @@ async function route(){
   }catch(e){ if(t===navToken) errBox(path,e); }
 }
 async function routeSearch(full){
-  skeleton("Searching…");
+  skeleton("Searching\u2026");
   try{
     const html=await bxText(full); const doc=new DOMParser().parseFromString(html,"text/html");
     renderMainDoc(doc,full);
@@ -269,7 +269,7 @@ function initSearch(){
       const d=await bxJson("/api/search-suggest?q="+encodeURIComponent(q));
       const grp=(label,arr)=>{ if(!arr||!arr.length) return ""; return '<div class="sf-dd-sec">'+esc(label)+'</div>'+arr.slice(0,6).map(it=>'<a class="sf-dd-item" href="#'+esc(it.url)+'"><span class="sf-dd-meta"><span class="sf-dd-t">'+esc(it.title)+'</span><span class="sf-dd-s">'+esc(it.sub||it.tag||"")+'</span></span></a>').join(""); };
       const html=grp("Movies & Shows",d.titles)+grp("Series",d.series)+grp("Shorts",d.shorts)+grp("Cast",d.cast)+grp("Scenes",d.scenes);
-      dd.innerHTML=(html||'<div class="sf-dd-sec">No quick hits</div>')+'<a class="sf-dd-all" href="#/?s='+encodeURIComponent(q)+'">See all results →</a>';
+      dd.innerHTML=(html||'<div class="sf-dd-sec">No quick hits</div>')+'<a class="sf-dd-all" href="#/?s='+encodeURIComponent(q)+'">See all results \u2192</a>';
       dd.classList.add("open");
     }catch{ }
   }

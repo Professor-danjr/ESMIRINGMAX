@@ -29,7 +29,15 @@ export default {
       }
     }
     try {
-      return await env.ASSETS.fetch(request);
+      const resp = await env.ASSETS.fetch(request);
+      const ct = resp.headers.get("content-type") || "";
+      if (ct.includes("text/html") || url.pathname === "/" || url.pathname.endsWith(".html")) {
+        const h = new Headers(resp.headers);
+        h.set("content-type", "text/html; charset=utf-8");
+        h.set("access-control-allow-origin", "*");
+        return new Response(await resp.arrayBuffer(), { status: resp.status, headers: h });
+      }
+      return resp;
     } catch (e) {
       return new Response("not found", { status: 404 });
     }

@@ -106,7 +106,7 @@ function updateAccBtn(){
   const b = document.getElementById("esmAccBtn");
   if(!b) return;
   const nick = localStorage.getItem(LS_NICK);
-  b.textContent = nick ? nick.slice(0,1).toUpperCase() : "○";
+  b.textContent = nick ? nick.slice(0,1).toUpperCase() : "\u25cb";
   b.title = session ? ("Signed in") : (nick ? nick + " (offline)" : "Account");
 }
 function openAccount(){
@@ -116,7 +116,7 @@ function openAccount(){
   const m = document.createElement("div"); m.className="esm-modal"; m.id="esmModal";
   m.innerHTML = "<div class=esm-box><h3>Account</h3>"
     + "<input id=esmNick placeholder='Nickname' value='" + nick.replace(/"/g,"&quot;") + "'>"
-    + (supaOn() ? "<input id=esmEmail placeholder='Email' type=email><input id=esmPass placeholder='Password' type=password><div class=row><button class=src-btn id=esmSignIn>Sign in</button><button class=src-btn id=esmSignUp>Sign up</button><button class=src-btn id=esmSignOut>Sign out</button></div><div class=mut id=esmAuthMsg>" + (session ? "Signed in." : "Cloud sync off — sign in to sync history.") + "</div>" : "<div class=mut>Offline mode — history stays on this device.</div>")
+    + (supaOn() ? "<input id=esmEmail placeholder='Email' type=email><input id=esmPass placeholder='Password' type=password><div class=row><button class=src-btn id=esmSignIn>Sign in</button><button class=src-btn id=esmSignUp>Sign up</button><button class=src-btn id=esmSignOut>Sign out</button></div><div class=mut id=esmAuthMsg>" + (session ? "Signed in." : "Cloud sync off \u2014 sign in to sync history.") + "</div>" : "<div class=mut>Offline mode \u2014 history stays on this device.</div>")
     + (webAuthnAvailable() ? "<div class=row><button class=src-btn id=esmPkReg>Fingerprint setup</button><button class=src-btn id=esmPkGo>Fingerprint unlock</button></div>" : "")
     + (liveOn() ? "<input id=esmRoom placeholder='Watch party room (e.g. movie-night)'><div class=row><button class=src-btn id=esmJoin>Join watch party</button></div>" : "")
     + "<div class=row><button class=src-btn id=esmSave>Save</button><button class=src-btn id=esmClose>Close</button></div></div>";

@@ -1,4 +1,4 @@
-/* ESMIRINGMAX ads — generic slots for any script-based ad network.
+/* ESMIRINGMAX ads \u2014 generic slots for any script-based ad network.
    Slots are configured in stack-config.js -> ESM_STACK.ADS.
    Empty code = slot hidden, nothing renders. */
 (() => {
@@ -11,7 +11,7 @@
       + '<span class="esm-ad-tag">Advertisement</span>'
       + '<div class="esm-ad-body">' + codeFor(name) + "</div></div>";
   }
-  // Scripts added via innerHTML never execute — re-create them so ad tags run.
+  // Scripts added via innerHTML never execute \u2014 re-create them so ad tags run.
   function activate(root) {
     (root || document).querySelectorAll(".esm-ad").forEach((box) => {
       if (box.dataset.adOn) return; box.dataset.adOn = "1";

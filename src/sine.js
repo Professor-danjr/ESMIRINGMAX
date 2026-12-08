@@ -1,4 +1,4 @@
-/* SineCenter — in-app Cineby-style cinema (movies + series, Azute default).
+/* SineCenter \u2014 in-app Cineby-style cinema (movies + series, Azute default).
    Data: https://moviepire.co (TMDB ids). Embeds: third-party servers, Azute first. */
 (() => {
 const MP = "https://moviepire.co";
@@ -85,11 +85,11 @@ function cardHtml(it){
   const yr = yearOf(it.date);
   return '<a class="mcard" href="'+esc(w)+'"><span class="mp"><img src="'+esc(it.poster||"")+'" alt="'+esc(it.title)+'" loading="lazy">'+
     (yr?'<span class="b-yr">'+esc(yr)+'</span>':"")+'</span><span class="mt">'+esc(it.title)+'</span>'+
-    '<span class="mm">'+esc(it.type==="series"?"TV Series":"Movie")+(yr?" • "+esc(yr):"")+'</span></a>';
+    '<span class="mm">'+esc(it.type==="series"?"TV Series":"Movie")+(yr?" \u2022 "+esc(yr):"")+'</span></a>';
 }
 function railHtml(title, items, moreHref){
   if(!items || !items.length) return "";
-  return '<section class="row"><div class="rh"><h2>'+esc(title)+'</h2>'+(moreHref?'<a href="'+esc(moreHref)+'">More ›</a>':"")+'</div>'+
+  return '<section class="row"><div class="rh"><h2>'+esc(title)+'</h2>'+(moreHref?'<a href="'+esc(moreHref)+'">More \u203a</a>':"")+'</div>'+
     '<div class="mgrid mrail">'+items.map(cardHtml).join("")+'</div></section>';
 }
 function tabsHtml(active){
@@ -97,16 +97,16 @@ function tabsHtml(active){
   return '<div class="bx-pills sn-tabs">'+t("home","Home","#/sine/")+t("movies","Movies","#/sine/movies")+t("series","TV Series","#/sine/series")+'</div>';
 }
 function searchBarHtml(q){
-  return '<form class="sn-search" id="snSearch"><input id="snQ" type="search" placeholder="Search movies & TV shows…" autocomplete="off" value="'+esc(q||"")+'"><button type="submit">⌕</button></form>';
+  return '<form class="sn-search" id="snSearch"><input id="snQ" type="search" placeholder="Search movies & TV shows\u2026" autocomplete="off" value="'+esc(q||"")+'"><button type="submit">\u2315</button></form>';
 }
 function heroHtml(h){
   if(!h) return "";
   const logo = (h.images&&h.images.logo) ? '<img class="sn-hero-logo" src="'+esc(h.images.logo)+'" alt="">' : '<h1>'+esc(h.title)+'</h1>';
   const bd = h.images&&h.images.backdrop ? "background-image:url('"+esc(h.images.backdrop)+"')" : "";
   return '<section class="sn-hero" style="'+bd+'"><div class="sn-hero-sh"></div><div class="sn-hero-tx">'+
-    '<span class="sn-kicker">'+esc(h.type==="series"?"TV Series":"Movie")+(h.date?" • "+esc(yearOf(h.date)):"")+'</span>'+logo+
+    '<span class="sn-kicker">'+esc(h.type==="series"?"TV Series":"Movie")+(h.date?" \u2022 "+esc(yearOf(h.date)):"")+'</span>'+logo+
     (h.description?'<p>'+esc(h.description.slice(0,220))+'</p>':"")+
-    '<div class="sn-hero-btns"><a class="sn-watch" href="#/sine/watch/'+h.type+'/'+h.id+'">▶ Watch now</a>'+
+    '<div class="sn-hero-btns"><a class="sn-watch" href="#/sine/watch/'+h.type+'/'+h.id+'">\u25b6 Watch now</a>'+
     '<a class="sn-info" href="#/sine/watch/'+h.type+'/'+h.id+'">Details</a></div></div></section>';
 }
 function errHtml(msg){
@@ -118,7 +118,7 @@ let tok = 0;
 async function showHome(kind){
   const t = ++tok;
   viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><span>SineCenter</span></nav>'+
-    tabsHtml(kind||"home")+searchBarHtml("")+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading SineCenter…</p></div></div>';
+    tabsHtml(kind||"home")+searchBarHtml("")+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading SineCenter\u2026</p></div></div>';
   activateAds(); wireSearch("");
   try{
     const ep = kind==="movies" ? "/movie" : kind==="series" ? "/series" : "/browse";
@@ -145,21 +145,21 @@ function goSearch(q){ if(q) location.hash = "#/sine/search?q="+encodeURIComponen
 async function showSearch(q){
   const t = ++tok;
   viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Search</span></nav>'+
-    tabsHtml("")+searchBarHtml(q)+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Searching “'+esc(q)+'”…</p></div></div>';
+    tabsHtml("")+searchBarHtml(q)+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Searching \u201c'+esc(q)+'\u201d\u2026</p></div></div>';
   activateAds(); wireSearch(q);
   try{
     const j = await mpJson("/search?q="+encodeURIComponent(q));
     if(t!==tok) return;
     const items = (j.success && j.data) || [];
     viewEl().querySelector("#snBody").innerHTML = items.length
-      ? '<section class="row"><div class="rh"><h2>Results for “'+esc(q)+'” ('+items.length+')</h2></div><div class="mgrid">'+items.map(cardHtml).join("")+'</div></section>'
+      ? '<section class="row"><div class="rh"><h2>Results for \u201c'+esc(q)+'\u201d ('+items.length+')</h2></div><div class="mgrid">'+items.map(cardHtml).join("")+'</div></section>'
       : '<div class="bx-err"><h2>No results</h2><p>Try another title.</p></div>';
   }catch(e){ if(t===tok) viewEl().querySelector("#snBody").innerHTML = errHtml(); wireRetry(()=>showSearch(q)); }
 }
 async function showGenre(type, gid){
   const t = ++tok;
   viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Genre</span></nav>'+
-    tabsHtml(type==="series"?"series":"movies")+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading…</p></div></div>';
+    tabsHtml(type==="series"?"series":"movies")+'<div id="snBody"><div class="bx-load"><div class="bx-spin"></div><p>Loading\u2026</p></div></div>';
   activateAds();
   try{
     const j = await mpJson("/genre/"+type+"/"+gid);
@@ -179,8 +179,8 @@ function qsParse(qs){
 async function showWatch(type, id, qs){
   const t = ++tok;
   const qp = qsParse(qs);
-  viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Loading…</span></nav>'+
-    '<div class="bx-load"><div class="bx-spin"></div><p>Loading…</p></div>';
+  viewEl().innerHTML = adsTop()+'<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><span>Loading\u2026</span></nav>'+
+    '<div class="bx-load"><div class="bx-spin"></div><p>Loading\u2026</p></div>';
   activateAds();
   try{
     const j = await mpJson("/"+type+"/"+id);
@@ -210,7 +210,7 @@ async function renderWatch(d, type, id, qp, t){
     if(eps.length && e>eps.length) e = eps.length;
   }
   const genres = (d.genres||[]).map(g=>'<a class="bx-fpill" href="#/sine/genre/'+type+'/'+g.id+'">'+esc(g.name)+'</a>').join("");
-  const metaBits = [d.date?yearOf(d.date):"", rating?("★ "+rating):"", d.runtime?(Math.floor(d.runtime/60)+"h "+(d.runtime%60)+"m"):"", isSeries?(seasons+" Season"+(seasons>1?"s":"")):""].filter(Boolean);
+  const metaBits = [d.date?yearOf(d.date):"", rating?("\u2605 "+rating):"", d.runtime?(Math.floor(d.runtime/60)+"h "+(d.runtime%60)+"m"):"", isSeries?(seasons+" Season"+(seasons>1?"s":"")):""].filter(Boolean);
   const server = getServer();
   const src = isSeries ? embTV(server, serverUrl(server), id, s, e, poster, type) : embMovie(server, serverUrl(server), id, poster);
   const dlUrl = "https://mediatv.trendingpie.com" + (isSeries ? "?id="+id+"&s="+s+"&e="+e : "?id="+id);
@@ -225,25 +225,25 @@ async function renderWatch(d, type, id, qp, t){
       '<span class="b-se">E'+ep.number+'</span></span><span class="mt">'+esc(ep.number+". "+(ep.title||"Episode "+ep.number))+'</span></a>';
   }).join("")+'</div>' : "";
   const epNav = (isSeries && eps.length) ?
-    '<div class="sn-epnav"><a class="tv-epbtn" href="#/sine/watch/'+type+'/'+id+'?s='+s+'&e='+Math.max(1,e-1)+'">‹ Prev</a>'+
+    '<div class="sn-epnav"><a class="tv-epbtn" href="#/sine/watch/'+type+'/'+id+'?s='+s+'&e='+Math.max(1,e-1)+'">\u2039 Prev</a>'+
     '<span class="mut">S'+s+' E'+e+'</span>'+
-    '<a class="tv-epbtn tv-epnext" href="#/sine/watch/'+type+'/'+id+'?s='+s+'&e='+(e+1)+'">Next ›</a></div>' : "";
+    '<a class="tv-epbtn tv-epnext" href="#/sine/watch/'+type+'/'+id+'?s='+s+'&e='+(e+1)+'">Next \u203a</a></div>' : "";
 
   viewEl().innerHTML = adsTop()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/sine/">SineCenter</a><b>/</b><a href="#/sine/'+(isSeries?"series":"movies")+'">'+(isSeries?"TV Series":"Movies")+'</a><b>/</b><span>'+esc(d.title)+'</span></nav>'+
     '<section class="mplay"><div class="bx-theater"><div class="bx-theater-main">'+
     '<div class="player" id="snStage"><iframe src="'+esc(src)+'" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen referrerpolicy="no-referrer-when-downgrade" title="'+esc(d.title)+'"></iframe></div>'+
-    '<div class="sn-bar"><button class="src-btn" id="snPrev" title="Previous server">‹</button>'+
+    '<div class="sn-bar"><button class="src-btn" id="snPrev" title="Previous server">\u2039</button>'+
     '<select class="sn-select" id="snServer" aria-label="Server">'+SERVERS.map(x=>'<option value="'+esc(x[0])+'"'+(x[0]===server?" selected":"")+'>'+esc(x[0])+'</option>').join("")+'</select>'+
-    '<button class="src-btn" id="snNext" title="Next server">›</button>'+
-    '<a class="src-btn" href="'+esc(dlUrl)+'" target="_blank" rel="noopener" title="Download">⭳</a></div>'+
-    '<div class="bx-note"><p class="mut">Server <b id="snSrvName">'+esc(server)+'</b> • Azute is the default. If a server fails, tap › for the next one.</p></div>'+
+    '<button class="src-btn" id="snNext" title="Next server">\u203a</button>'+
+    '<a class="src-btn" href="'+esc(dlUrl)+'" target="_blank" rel="noopener" title="Download">\u2b73</a></div>'+
+    '<div class="bx-note"><p class="mut">Server <b id="snSrvName">'+esc(server)+'</b> \u2022 Azute is the default. If a server fails, tap \u203a for the next one.</p></div>'+
     '</div></div></section>'+
     adsPlayer()+
     '<section class="sn-head" style="background-image:url(\''+esc(backdrop)+'\')"><div class="sn-head-sh"></div>'+
     '<div class="sn-head-in"><img class="sn-poster" src="'+esc(poster)+'" alt="">'+
-    '<div><h1>'+esc(d.title)+'</h1><p class="mut">'+esc(metaBits.join(" • "))+'</p>'+
-    (d.tagline?'<p class="sn-tag">“'+esc(d.tagline)+'”</p>':"")+'</div></div></section>'+
+    '<div><h1>'+esc(d.title)+'</h1><p class="mut">'+esc(metaBits.join(" \u2022 "))+'</p>'+
+    (d.tagline?'<p class="sn-tag">\u201c'+esc(d.tagline)+'\u201d</p>':"")+'</div></div></section>'+
     (d.description?'<section class="bx-about"><div class="bx-about-main"><p class="synopsis">'+esc(d.description)+'</p>'+(genres?'<div class="bx-pills sn-genres">'+genres+'</div>':"")+'</div></section>':"")+
     seasonPills + epGrid + epNav +
     '<div id="snSug"></div>';
