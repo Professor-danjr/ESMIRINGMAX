@@ -157,10 +157,10 @@ async function showHome(){
     const f0 = p.files[0];
     const url = fileUrl(f0);
     if(!url) continue;
-    const mediaStyle = "width:100%;height:auto;max-height:340px;object-fit:cover;display:block;background:#000";
+    const mediaStyle = "width:100%;height:100%;object-fit:cover;display:block;background:#000";
     const thumb = isVideo(f0.type)
-      ? '<span class="mp" style="aspect-ratio:auto"><video src="'+esc(url)+'" muted playsinline preload="metadata" style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span></span>'
-      : '<span class="mp" style="aspect-ratio:auto"><img src="'+esc(url)+'" alt="" loading="lazy" style="'+mediaStyle+'"></span>';
+      ? '<span class="mp" style="aspect-ratio:1/1"><video src="'+esc(url)+'" muted playsinline preload="metadata" style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span></span>'
+      : '<span class="mp" style="aspect-ratio:1/1"><img src="'+esc(url)+'" alt="" loading="lazy" style="'+mediaStyle+'"></span>';
     const a = document.createElement("a");
     a.className = "mcard"; a.href = "#/club/post/"+encodeURIComponent(p.id);
     a.innerHTML = thumb+'<span class="mt">'+esc(p.title||"Untitled")+'</span><span class="mm">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 '+esc(fmtTs(p.createdAt))+'</span>';

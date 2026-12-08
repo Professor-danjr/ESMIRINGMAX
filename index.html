@@ -115,9 +115,9 @@ body.has-sticky{padding-bottom:190px}
 .cb-head h2{margin:0;font-size:20px;color:#fff}
 .cb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px}
 @media(min-width:640px){.cb-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
-/* grid keeps each file's natural shape: landscape stays landscape, no forced portrait crop */
-.cb-grid .mp{aspect-ratio:auto}
-.cb-grid .mp img,.cb-grid .mp video{width:100%;height:auto;max-height:340px;object-fit:cover}
+/* Club grid: uniform square cells (even layout); detail view still plays natural shape */
+.cb-grid .mp{aspect-ratio:1/1}
+.cb-grid .mp img,.cb-grid .mp video{width:100%;height:100%;object-fit:cover}
 .cb-slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:6px;border:1px solid var(--line);background:#000;scrollbar-width:none}
 .cb-slider::-webkit-scrollbar{display:none}
 .cb-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:240px;background:#000}
