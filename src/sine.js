@@ -28,6 +28,20 @@ const SERVERS = [
  ["Aura","https://player.autoembed.app/embed"],["Portuguese","https://superflixapi.beer"]
 ];
 const JM_PRIME = "&third_party_fallback=true&server_order=PrimeVid,Voe,Dood";
+// fallback order: Azute first, Vidsrc HD second, then the rest (user request)
+const NEXT_ORDER = ["Azute","Vidsrc HD"].concat(SERVERS.map(x=>x[0]).filter(n=>n!=="Azute"&&n!=="Vidsrc HD"));
+// per-video bad-server memory: servers the user skipped are remembered and auto-skipped next visit
+const LS_BAD = "esm_sine_bad";
+function badRead(){ try{ return JSON.parse(localStorage.getItem(LS_BAD)||"{}"); }catch(e){ return {}; } }
+function badList(type,id){ return badRead()[type+":"+id]||[]; }
+function badMark(type,id,name){ try{ const b=badRead(); const k=type+":"+id; const l=b[k]||[]; if(l.indexOf(name)<0) l.push(name); b[k]=l.slice(-10); localStorage.setItem(LS_BAD,JSON.stringify(b)); }catch(e){} }
+function badUnmark(type,id,name){ try{ const b=badRead(); const k=type+":"+id; if(!b[k]) return; b[k]=b[k].filter(x=>x!==name); localStorage.setItem(LS_BAD,JSON.stringify(b)); }catch(e){} }
+function pickStart(type,id,preferred){
+  const bad = badList(type,id);
+  if(bad.indexOf(preferred)<0) return preferred;
+  for(let i=0;i<NEXT_ORDER.length;i++){ if(bad.indexOf(NEXT_ORDER[i])<0) return NEXT_ORDER[i]; }
+  return preferred;
+}
 function getServer(){ try{ const s = localStorage.getItem(LS_SERVER); if(s && SERVERS.some(x=>x[0]===s)) return s; }catch(e){} return "Azute"; }
 function setServer(n){ try{ localStorage.setItem(LS_SERVER,n); }catch(e){} }
 function serverUrl(name){ const f = SERVERS.find(x=>x[0]===name); return f ? f[1] : SERVERS[5][1]; }
@@ -211,7 +225,7 @@ async function renderWatch(d, type, id, qp, t){
   }
   const genres = (d.genres||[]).map(g=>'<a class="bx-fpill" href="#/sine/genre/'+type+'/'+g.id+'">'+esc(g.name)+'</a>').join("");
   const metaBits = [d.date?yearOf(d.date):"", rating?("\u2605 "+rating):"", d.runtime?(Math.floor(d.runtime/60)+"h "+(d.runtime%60)+"m"):"", isSeries?(seasons+" Season"+(seasons>1?"s":"")):""].filter(Boolean);
-  const server = getServer();
+  const server = pickStart(type, id, getServer());
   const src = isSeries ? embTV(server, serverUrl(server), id, s, e, poster, type) : embMovie(server, serverUrl(server), id, poster);
   const dlUrl = "https://mediatv.trendingpie.com" + (isSeries ? "?id="+id+"&s="+s+"&e="+e : "?id="+id);
   if(isSeries) cwSet(type,id,s,e);
@@ -251,16 +265,23 @@ async function renderWatch(d, type, id, qp, t){
     '<div id="snSug"></div>';
   activateAds();
 
-  const idx = () => SERVERS.findIndex(x=>x[0]===document.getElementById("snServer").value);
+  const nIdx = () => { const v = document.getElementById("snServer").value; const i = NEXT_ORDER.indexOf(v); return i<0?0:i; };
+  function stepTo(dir){ // manual step: departed server = failed here, remember it
+    autoEnd();
+    const cur = document.getElementById("snServer").value;
+    badMark(type, id, cur);
+    const n = NEXT_ORDER[(nIdx()+dir+NEXT_ORDER.length)%NEXT_ORDER.length];
+    applySrv(n); document.getElementById("snServer").value = getServer();
+  }
+  document.getElementById("snServer").onchange = ev => { autoEnd(); badUnmark(type,id,ev.target.value); applySrv(ev.target.value); };
+  document.getElementById("snPrev").onclick = ()=>stepTo(-1);
+  document.getElementById("snNext").onclick = ()=>stepTo(1);
   const applySrv = name => {
     setServer(name);
     document.getElementById("snSrvName").textContent = name;
     const base = serverUrl(name);
     document.querySelector("#snStage iframe").src = isSeries ? embTV(name,base,id,s,e,poster,type) : embMovie(name,base,id,poster);
   };
-  document.getElementById("snServer").onchange = ev => { autoEnd(); applySrv(ev.target.value); };
-  document.getElementById("snPrev").onclick = ()=>{ autoEnd(); const i = idx(); applySrv(SERVERS[(i-1+SERVERS.length)%SERVERS.length][0]); document.getElementById("snServer").value = getServer(); };
-  document.getElementById("snNext").onclick = ()=>{ autoEnd(); const i = idx(); applySrv(SERVERS[(i+1)%SERVERS.length][0]); document.getElementById("snServer").value = getServer(); };
   // AUTO-test: cycle servers until the user confirms one plays
   let autoTimer = 0, autoOrder = [];
   const autoPos = { i: 0 };
@@ -282,6 +303,7 @@ async function renderWatch(d, type, id, qp, t){
     autoBox.hidden = false;
     document.getElementById("snAutoStop").onclick = ()=>{
       const keep = autoOrder[autoPos.i]; autoEnd();
+      badUnmark(type, id, keep);
       setServer(keep);
       document.getElementById("snSrvName").textContent = keep;
       autoBox.innerHTML = '<p class="mut">Locked to server <b>'+esc(keep)+'</b>. Enjoy watching!</p>'; autoBox.hidden = false;
@@ -291,14 +313,15 @@ async function renderWatch(d, type, id, qp, t){
     autoTimer = setTimeout(autoStep, 12000);
   }
   function autoStep(){
+    badMark(type, id, autoOrder[autoPos.i]); // left without STOP = not confirmed here
     autoPos.i++;
     if(autoPos.i >= autoOrder.length){ autoEnd("Tried every server \u2014 none confirmed. Pick one manually with \u2039 \u203a."); return; }
     autoShow();
   }
   autoBtn.onclick = ()=>{
     if(autoOrder.length){ autoEnd(); return; } // tap AUTO again = cancel
-    const cur = idx();
-    autoOrder = []; for(let k=0;k<SERVERS.length;k++) autoOrder.push(SERVERS[(cur+k)%SERVERS.length][0]);
+    const cur = nIdx();
+    autoOrder = []; for(let k=0;k<NEXT_ORDER.length;k++) autoOrder.push(NEXT_ORDER[(cur+k)%NEXT_ORDER.length]);
     autoPos.i = 0; autoBtn.textContent = "STOP AUTO"; autoBtn.classList.add("on");
     autoShow();
   };
