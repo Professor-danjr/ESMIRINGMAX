@@ -278,6 +278,12 @@ h2 small{color:var(--mut);margin-left:6px;font-size:13px;font-weight:600}
 
 /* Landscape Theater Player + Flat Docked Scenes Panel */
 .mplay{margin:4px 0 12px}
+/* Club post player: fullscreen-like, whole frame always visible, never cropped */
+.cb-slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:#000;border-radius:8px;border:1px solid var(--line)}
+.cb-slider::-webkit-scrollbar{display:none}
+.cb-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:180px}
+.cb-slide video,.cb-slide img{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;background:#000;margin:0 auto}
+.cb-count{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;flex-wrap:wrap}
 .bx-theater{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;align-items:start;margin:4px 0 14px}
 @media(min-width:960px){.bx-theater.has-sc{grid-template-columns:minmax(0,1fr) 316px;align-items:start}}
 .bx-theater-main{min-width:0}

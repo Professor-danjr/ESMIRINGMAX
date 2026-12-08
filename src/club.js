@@ -188,7 +188,7 @@ async function showPost(id){
   }).join("");
   body.innerHTML =
     '<section class="mplay"><div class="cb-slider" id="cbSlider">'+slides+'</div>'+
-    '<div class="cb-count"><span id="cbCount">1 / '+p.files.length+'</span><button class="pill-btn" id="cbRot">Rotate 90</button><span class="mut">swipe \u2039 \u203a</span></div></section>'+
+    '<div class="cb-count"><span id="cbCount">1 / '+p.files.length+'</span><span class="mut">swipe \u2039 \u203a</span></div></section>'+
     '<section class="bx-whead"><h1>'+esc(p.title||"Untitled")+'</h1>'+
     '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+(sb?" \u2022 shared":"")+'</p>'+
     '<div class="bx-mbar"><div class="bx-mbar-l"></div><div class="bx-mbar-r">'+
@@ -205,42 +205,10 @@ async function showPost(id){
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
-  // rotate toggle: fixes sideways-recorded videos; remembered per post on this device
-  let rot = 0;
-  try{ rot = parseInt(localStorage.getItem("esm_rot_"+id)||"0",10)||0; rot = ((rot%360)+360)%360; }catch(e){ rot = 0; }
-  const applyRot = ()=>{
-    const slideW = slider.clientWidth||300, maxH = Math.round(window.innerHeight*0.7);
-    slider.querySelectorAll(".cb-slide video,.cb-slide img").forEach(media=>{
-      media.style.transform = "";
-      if(rot%360===0) return;
-      const bw = media.offsetWidth||1, bh = media.offsetHeight||1;
-      const rw = (rot%180!==0)?bh:bw, rh = (rot%180!==0)?bw:bh;
-      const sc = Math.min(1, slideW/Math.max(1,rw), maxH/Math.max(1,rh));
-      media.style.transform = "rotate("+rot+"deg) scale("+sc.toFixed(3)+")";
-    });
-  };
-  document.getElementById("cbRot").onclick = ()=>{
-    rot = (rot+90)%360;
-    try{ localStorage.setItem("esm_rot_"+id, String(rot)); }catch(e){}
-    applyRot();
-    paintRot();
-  };
-  const paintRot = ()=>{
-    const b = document.getElementById("cbRot");
-    if(b) b.textContent = (rot%360===0) ? "Rotate 90" : ("Rotate "+rot+"deg - tap to reset");
-  };
-  paintRot();
-  slider._rt = setTimeout(applyRot, 600);
-  // re-apply once real dimensions arrive (slow networks: metadata lands after first paint)
-  slider.querySelectorAll(".cb-slide video").forEach(v=>{
-    v.addEventListener("loadedmetadata", applyRot);
-  });
-  slider.querySelectorAll(".cb-slide img").forEach(im=>{
-    if(!im.complete) im.addEventListener("load", applyRot);
-  });
-  // re-fit on rotation of the phone itself; self-cleans when leaving the post
-  const onRs = ()=>{ if(!slider.isConnected){ window.removeEventListener("resize", onRs); return; } applyRot(); };
-  window.addEventListener("resize", onRs);
+  // any rotation left by older builds is cleared so the true frame always shows
+  try{
+    slider.querySelectorAll(".cb-slide video,.cb-slide img").forEach(m=>{ m.style.transform = ""; });
+  }catch(e){}
   const delBtn = document.getElementById("cbDel");
   if(delBtn) delBtn.onclick = ()=>{
     if(!window.confirm("Delete this post from this device?")) return;
@@ -267,11 +235,6 @@ async function showPost(id){
       const i = Math.min(p.files.length-1, Math.max(0, Math.round(slider.scrollLeft/w)));
       const slide = slider.querySelectorAll(".cb-slide")[i];
       const media = slide ? (slide.querySelector("video")||slide.querySelector("img")) : null;
-      // fullscreen always shows the true (unrotated) frame; clear any manual rotate
-      rot = 0;
-      try{ localStorage.removeItem("esm_rot_"+id); }catch(e){}
-      applyRot();
-      paintRot();
       const el = media || slide || slider;
       if(el.webkitEnterFullscreen && !el.requestFullscreen){ el.webkitEnterFullscreen(); return; }
       if(el.requestFullscreen) await el.requestFullscreen();
