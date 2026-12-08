@@ -122,6 +122,41 @@ body.has-sticky{padding-bottom:190px}
 /* PinayClub18+ */
 .cb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
 .cb-head h2{margin:0;font-size:20px;color:#fff}
+.cb-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0 18px}
+@media(min-width:640px){.cb-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
+/* grid keeps each file's natural shape: landscape stays landscape, no forced portrait crop */
+.cb-grid .mp{aspect-ratio:auto}
+.cb-grid .mp img,.cb-grid .mp video{width:100%;height:auto;max-height:340px;object-fit:cover}
+.sn-watch{background:var(--acc);color:#fff;font-weight:800;padding:10px 20px;border-radius:6px;text-decoration:none;font-size:14px}
+.sn-info{background:rgba(255,255,255,.12);color:#fff;font-weight:700;padding:10px 18px;border-radius:6px;text-decoration:none;font-size:14px;border:1px solid rgba(255,255,255,.22)}
+.sn-bar{display:flex;align-items:center;gap:8px;margin-top:9px}
+.sn-select{flex:1;background:var(--bg2);color:#fff;border:1px solid var(--line);border-radius:5px;min-height:36px;padding:6px 10px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;outline:none;max-width:280px}
+.sn-select:focus{border-color:var(--acc2)}
+.sn-head{position:relative;border-radius:8px;overflow:hidden;background-size:cover;background-position:center 20%;border:1px solid var(--line);margin:10px 0}
+.sn-head-sh{position:absolute;inset:0;background:linear-gradient(to right,rgba(5,7,12,.94) 30%,rgba(5,7,12,.55))}
+.sn-head-in{position:relative;display:grid;grid-template-columns:96px minmax(0,1fr);gap:14px;padding:16px;align-items:start}
+.sn-poster{width:96px;border-radius:6px;border:1px solid var(--line)}
+.sn-head h1{margin:0 0 4px;font-size:20px;color:#fff}
+.sn-tag{color:var(--gold2);font-style:italic;font-size:13px;margin:6px 0 0}
+.sn-genres{margin-top:10px}
+.sn-seasons{margin:4px 0 10px}
+.sn-epnav{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:center;margin:0 0 18px;text-align:center}
+.sn-cur .ep-thumb{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc)}
+/* Cinema switcher (VMX <-> SineCenter dropdown, shown on inner pages) */
+.sn-switch{display:flex;align-items:center;gap:8px;margin:2px 0 10px}
+.sn-switch label{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--mut)}
+.sn-cinsel{flex:1;max-width:230px;background:var(--bg2);color:#fff;border:1px solid var(--line);border-radius:5px;min-height:36px;padding:6px 10px;font-size:13px;font-weight:700;font-family:inherit;cursor:pointer;outline:none}
+.sn-cinsel:focus{border-color:var(--acc2)}
+/* AUTO server test */
+.src-btn.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.sn-auto{margin-top:9px;background:var(--bg2);border:1px solid var(--acc);border-radius:6px;padding:10px 12px}
+.sn-auto-btns{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+/* RELOAD chip overlaid on the player */
+.sn-reload-chip{position:absolute;top:8px;right:8px;z-index:5;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:20px;padding:6px 12px;font-size:11px;font-weight:800;letter-spacing:.06em;cursor:pointer;font-family:inherit}
+.sn-reload-chip:active{transform:scale(.95)}
+/* PinayClub18+ */
+.cb-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 12px}
+.cb-head h2{margin:0;font-size:20px;color:#fff}
 .cb-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:8px 0 18px}
 @media(min-width:640px){.cb-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}}
 .cb-slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;border-radius:6px;border:1px solid var(--line);background:#000;scrollbar-width:none}
