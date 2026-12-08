@@ -188,7 +188,7 @@ async function showPost(id){
   }).join("");
   body.innerHTML =
     '<section class="mplay"><div class="cb-slider" id="cbSlider">'+slides+'</div>'+
-    '<div class="cb-count"><span id="cbCount">1 / '+p.files.length+'</span><span class="mut">swipe \u2039 \u203a</span></div></section>'+
+    '<div class="cb-count"><span id="cbCount">1 / '+p.files.length+'</span><button class="pill-btn" id="cbRot">Rotate 90</button><span class="mut">swipe \u2039 \u203a</span></div></section>'+
     '<section class="bx-whead"><h1>'+esc(p.title||"Untitled")+'</h1>'+
     '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+(sb?" \u2022 shared":"")+'</p>'+
     '<div class="bx-mbar"><div class="bx-mbar-l"></div><div class="bx-mbar-r">'+
@@ -204,6 +204,26 @@ async function showPost(id){
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
+  // rotate toggle: fixes sideways-recorded videos; remembered per post on this device
+  let rot = 0;
+  try{ rot = parseInt(localStorage.getItem("esm_rot_"+id)||"0",10)||0; rot = ((rot%360)+360)%360; }catch(e){ rot = 0; }
+  const applyRot = ()=>{
+    const slideW = slider.clientWidth||300, maxH = Math.round(window.innerHeight*0.7);
+    slider.querySelectorAll(".cb-slide video,.cb-slide img").forEach(media=>{
+      media.style.transform = "";
+      if(rot%360===0) return;
+      const bw = media.offsetWidth||1, bh = media.offsetHeight||1;
+      const rw = (rot%180!==0)?bh:bw, rh = (rot%180!==0)?bw:bh;
+      const sc = Math.min(1, slideW/Math.max(1,rw), maxH/Math.max(1,rh));
+      media.style.transform = "rotate("+rot+"deg) scale("+sc.toFixed(3)+")";
+    });
+  };
+  document.getElementById("cbRot").onclick = ()=>{
+    rot = (rot+90)%360;
+    try{ localStorage.setItem("esm_rot_"+id, String(rot)); }catch(e){}
+    applyRot();
+  };
+  slider._rt = setTimeout(applyRot, 600);
   const delBtn = document.getElementById("cbDel");
   if(delBtn) delBtn.onclick = ()=>{
     if(!window.confirm("Delete this post from this device?")) return;
