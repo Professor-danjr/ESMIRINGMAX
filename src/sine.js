@@ -131,7 +131,7 @@ async function showHome(kind){
       heroHtml(d.hero) +
       (recent.length && !kind ? railHtml("Recently Viewed", recent) : "") +
       (d.collections||[]).map(c=>railHtml(c.title, c.items)).join("");
-  }catch(e){ if(t===tok) viewEl().querySelector("#snBody").innerHTML = errHtml(); wireRetry(()=>showHome(kind)); }
+  }catch(e){ if(t===tok){ const b = viewEl().querySelector("#snBody"); if(b) b.innerHTML = errHtml(); } wireRetry(()=>showHome(kind)); }
 }
 function wireRetry(fn){ const b = document.getElementById("snRetry"); if(b) b.onclick = fn; }
 function wireSearch(initial){

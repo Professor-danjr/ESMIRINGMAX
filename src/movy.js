@@ -157,7 +157,8 @@ function diagErr(where, e){
     const m = (e && (e.message || e)) ? String(e.message || e).slice(0,120) : "unknown";
     let st = "";
     if(e && e.stack){
-      const lines = String(e.stack).split("\n").slice(0,4).join(" ").replace(/https?:\/\/[^ )]+/g, "").replace(/\s+/g, " ");
+      // keep file:line:col so live screenshots pinpoint the throw; strip only the URL origin
+      const lines = String(e.stack).split("\n").slice(0,4).join(" ").replace(/https?:\/\/[^\s)]+/g, m=>{ const mt = m.match(/:(\d+:\d+)\)?$/); return mt ? "[@" + mt[1] + "]" : ""; }).replace(/\s+/g, " ");
       st = " |" + lines.slice(0,200);
     }
     diagPush(where + ":" + m + st);
@@ -320,8 +321,8 @@ function shellClose(){
 }
 function cwRailHtml(){
   const all = cwReadAll(), keys = Object.keys(all);
-  if(!keys.length) return "";
   const items = [];
+  if(!keys.length) return { pending:items };
   for(const k of keys.slice(0,10)){
     const parts = k.split(":"), v = all[k];
     items.push({ type:parts[0], id:Number(parts[1]), title:"", poster:"", date:"",
@@ -410,9 +411,9 @@ async function showHome(kind){
       const names = ((c.cast||[]).slice(0,4).map(x=>x.name)||[]).join(", ");
       return Object.assign({}, h, { cast: names });
     });
-    const cw = cwRailHtml();
+    const cw = cwRailHtml() || {};
     let cwHtml = "";
-    if(cw.pending.length){
+    if(cw.pending && cw.pending.length){
       const det = await Promise.all(cw.pending.map(c=>dbJson("/"+(c.type==="series"?"tv":"movie")+"/"+c.id+"?language=en").catch(()=>null)));
       if(t!==tok) return;
       const items = [];
@@ -448,7 +449,7 @@ async function showHome(kind){
     wireArrows(viewEl());
     wireProvs(t);
     provGrid(8, t);
-  }catch(e){ if(t===tok){ diagErr("home", e); viewEl().querySelector("#mvBody").innerHTML = errHtml(); wireRetry(()=>showHome(kind)); } }
+  }catch(e){ if(t===tok){ diagErr("home", e); const b = viewEl().querySelector("#mvBody"); if(b) b.innerHTML = errHtml(); wireRetry(()=>showHome(kind)); } }
 }
 // ---------- providers (Only on ...) ----------
 const PROVS = [
@@ -570,7 +571,7 @@ async function showGenre(type, gid, gname){
     viewEl().querySelector("#mvBody").innerHTML =
       '<div class="mv-pageh"><h1>'+esc(gname||"Genre")+'</h1></div>'+
       '<div class="mv-grid">'+items.map(cardHtml).join("")+'</div>';
-  }catch(e){ if(t===tok){ diagErr("genre", e); viewEl().querySelector("#mvBody").innerHTML = errHtml(); wireRetry(()=>showGenre(type,gid,gname)); } }
+  }catch(e){ if(t===tok){ diagErr("genre", e); const b = viewEl().querySelector("#mvBody"); if(b) b.innerHTML = errHtml(); wireRetry(()=>showGenre(type,gid,gname)); } }
 }
 function qsParse(qs){
   const o = {};
@@ -594,7 +595,7 @@ async function showWatch(type, id, qs){
     if(t!==tok) return;
     if(d.success === false) throw new Error("not found");
     renderWatch(d, type, id, qs, t);
-  }catch(e){ if(t===tok){ diagErr("watch", e); viewEl().querySelector("#mvBody").innerHTML = errHtml(); activateAds(); wireRetry(()=>showWatch(type,id,qs)); } }
+  }catch(e){ if(t===tok){ diagErr("watch", e); const b = viewEl().querySelector("#mvBody"); if(b) b.innerHTML = errHtml(); activateAds(); wireRetry(()=>showWatch(type,id,qs)); } }
 }
 function ageBadge(d, isSeries){
   try{
