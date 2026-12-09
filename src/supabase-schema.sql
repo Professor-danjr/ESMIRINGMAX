@@ -40,3 +40,21 @@ create policy "club media anon upload" on storage.objects
 -- phone videos with HTTP 400. Raise it to match the app's 150MB video cap
 -- (or set it in Dashboard > Storage > club-media > Settings > file size limit).
 update storage.buckets set file_size_limit = 157286400 where id = 'club-media';
+
+-- visitor log (owner-only reads: NO select policy, so anon can INSERT a visit
+-- row but never list them; read them in Dashboard > Table Editor > club_visits)
+create table if not exists public.club_visits (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  page text not null default '/',
+  device text not null default '',
+  dtype text not null default '',
+  screen text not null default '',
+  ref text not null default ''
+);
+
+alter table public.club_visits enable row level security;
+
+drop policy if exists "visits anon insert" on public.club_visits;
+create policy "visits anon insert" on public.club_visits
+  for insert with check (true);

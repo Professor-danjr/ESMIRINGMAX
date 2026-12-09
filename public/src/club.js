@@ -247,7 +247,10 @@ function showUpload(){
     prev.innerHTML = "";
     [...fi.files].slice(0,20).forEach(f=>{
       const d = document.createElement("div"); d.className = "cb-th";
-      d.textContent = (f.type.indexOf("video")===0?"[vid] ":"[img] ")+f.name.slice(0,24);
+      const mb = f.size>1048576 ? (f.size/1048576).toFixed(1)+" MB" : Math.max(1,Math.round(f.size/1024))+" KB";
+      let dt = ""; try{ dt = new Date(f.lastModified).toLocaleDateString(); }catch(e){}
+      d.textContent = (f.type.indexOf("video")===0?"[vid] ":"[img] ")+f.name+" \u2022 "+mb+(dt?" \u2022 "+dt:"");
+      d.title = f.name;
       prev.appendChild(d);
     });
   };
