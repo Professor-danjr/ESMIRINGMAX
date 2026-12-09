@@ -309,6 +309,8 @@ async function route(){
   if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
   // PinayClub18+ (manual uploads)
   if(path==="/club"||path.startsWith("/club/")){ if(window.ESM_Club){ window.ESM_Club.route(path); return; } }
+  // Hidden owner visitor-log list (unlinked #/owner/ route, not in any nav)
+  if(path==="/owner"||path==="/owner/"){ if(window.ESM_Owner){ window.ESM_Owner.route(); return; } }
   // search page? /?s=
   if((path==="/"&&qs.includes("s="))||path.startsWith("/search")){ return routeSearch(path+qs); }
   skeleton("Loading "+path+" \u2026");

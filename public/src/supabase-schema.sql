@@ -42,8 +42,7 @@ create policy "club media anon upload" on storage.objects
 update storage.buckets set file_size_limit = 157286400 where id = 'club-media';
 
 -- visitor log (owner-only reads: NO select policy, so anon can INSERT a visit
--- row but never list them; read them in Dashboard > Table Editor > club_visits)
-create table if not exists public.club_visits (
+-- row but never list them; read them in Dashboard > Table Editor > club_visits)create table if not exists public.club_visits (
   id bigint generated always as identity primary key,
   created_at timestamptz not null default now(),
   page text not null default '/',
@@ -58,3 +57,11 @@ alter table public.club_visits enable row level security;
 drop policy if exists "visits anon insert" on public.club_visits;
 create policy "visits anon insert" on public.club_visits
   for insert with check (true);
+
+-- hidden in-app owner list (#/owner/): allow reads through the anon key.
+-- NOTE: the anon key ships inside the app, so anyone who guesses the unlisted
+-- address could view these coarse stats (device/page/time, no names).
+-- For strictly-private reading, keep using the Dashboard (no policy needed).
+drop policy if exists "visits public read" on public.club_visits;
+create policy "visits public read" on public.club_visits
+  for select using (true);
