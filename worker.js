@@ -1,10 +1,12 @@
-// ESMIRINGMAX Cloudflare Worker: static site + /proxy for bibamax.ph (CORS bypass)
+// ESMIRINGMAX Cloudflare Worker: static site + /proxy for bibamax.ph + movy catalog (CORS/DNS-block bypass)
+const PROXY_OK = ["https://bibamax.ph/", "https://db.wecollege.net/", "https://api.wecollege.net/", "https://image.tmdb.org/"];
+function proxyAllowed(target){ return PROXY_OK.some(p => target.startsWith(p)); }
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === "/proxy") {
       const target = url.searchParams.get("url") || "";
-      if (!target.startsWith("https://bibamax.ph/")) {
+      if (!proxyAllowed(target)) {
         return new Response("bad url", { status: 400 });
       }
       try {
@@ -20,7 +22,7 @@ export default {
           status: r.status,
           headers: {
             "content-type": r.headers.get("content-type") || "text/html; charset=utf-8",
-            "cache-control": "public, max-age=120",
+            "cache-control": target.includes("/seed?") ? "no-store" : "public, max-age=120",
             "access-control-allow-origin": "*"
           }
         });

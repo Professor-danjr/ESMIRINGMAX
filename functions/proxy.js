@@ -1,8 +1,10 @@
-// Cloudflare Pages Function: GET /proxy?url=https://bibamax.ph/... -> proxies server-side (CORS bypass)
+// Cloudflare Pages Function: GET /proxy?url=... -> proxies server-side (CORS/DNS-block bypass)
+// Allowed: bibamax.ph pages + movy catalog/images + movy api (same list as worker.js)
+const PROXY_OK = ["https://bibamax.ph/", "https://db.wecollege.net/", "https://api.wecollege.net/", "https://image.tmdb.org/"];
 export async function onRequest(context) {
   const reqUrl = new URL(context.request.url);
   const target = reqUrl.searchParams.get("url") || "";
-  if (!target.startsWith("https://bibamax.ph/")) {
+  if (!PROXY_OK.some(p => target.startsWith(p))) {
     return new Response("bad url", { status: 400 });
   }
   try {
@@ -19,7 +21,7 @@ export async function onRequest(context) {
       status: r.status,
       headers: {
         "content-type": ct,
-        "cache-control": "public, max-age=120",
+        "cache-control": target.includes("/seed?") ? "no-store" : "public, max-age=120",
         "access-control-allow-origin": "*"
       }
     });

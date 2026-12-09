@@ -84,7 +84,7 @@ const mvSeedCache = new Map();
 async function mvSeed(mediaId){
   const k=SRC+"|"+mediaId, now=Date.now(), r=mvSeedCache.get(k);
   if(r && r.expiresAt-5000>now) return r.seed;
-  const resp=await fetchTO(SRC+"/seed?mediaId="+encodeURIComponent(mediaId),10000);
+  const resp=await mvFetch(SRC+"/seed?mediaId="+encodeURIComponent(mediaId)+"&_cb="+Date.now(),10000);
   if(!resp.ok){ const e=new Error("seed HTTP "+resp.status); e.status=resp.status; throw e; }
   const o=await resp.json();
   mvSeedCache.set(k,{ seed:o.seed, expiresAt: now+(o.ttlMs||30000) });
@@ -94,7 +94,7 @@ async function mvCitySources(city, p){
   const seed=await mvSeed(p.tmdbId);
   const q=new URLSearchParams(Object.assign({},p,{seed:seed})).toString();
   const url=SRC+"/"+city.toLowerCase()+"/sources?"+q;
-  let resp=await fetchTO(url,12000);
+  let resp=await mvFetch(url,12000);
   if(resp.status===401){ mvSeedCache.delete(SRC+"|"+p.tmdbId); return mvCitySources(city,p); }
   if(!resp.ok){ const e=new Error("sources HTTP "+resp.status); e.status=resp.status; throw e; }
   return JSON.parse(mvDecrypt(await resp.text(), seed, p.tmdbId));
@@ -104,6 +104,14 @@ function fetchTO(url, ms, opts){
   const t = c ? setTimeout(()=>{ try{c.abort();}catch(e){} }, ms) : 0;
   const pr = fetch(url, Object.assign({}, opts||{}, c ? {signal:c.signal} : {}));
   return pr.then(r=>{ if(t) clearTimeout(t); return r; }, e=>{ if(t) clearTimeout(t); throw e; });
+}
+// movy api fetch: direct first, same-origin /proxy on network fail or 403 (CF/phone block)
+async function mvFetch(url, ms, opts){
+  try{
+    const r = await fetchTO(url, ms, opts);
+    if(r.ok || (r.status !== 403 && r.status !== 0)) return r;
+  }catch(e){}
+  return fetchTO(proxyUrl(url), ms, opts);
 }
 // normalize unknown source shapes -> {url,q}
 function normSrc(x){
@@ -122,9 +130,12 @@ function srcKind(url){
 }
 
 // ---------- tiny API layer (direct; db.wecollege.net allows CORS) ----------
+// fallback order: direct -> same-origin /proxy (beats phone DNS/adblock) -> superFetch plugin
+function proxyUrl(u){ return "/proxy?url="+encodeURIComponent(u); }
 async function dbJson(path){
   const url = DB + path;
   try{ const r = await fetch(url, {credentials:"omit"}); if(r.ok) return await r.json(); }catch(e){}
+  try{ const r = await fetch(proxyUrl(url), {credentials:"omit"}); if(r.ok) return await r.json(); }catch(e){}
   try{ const s = await root.superFetch(url); return JSON.parse(await s.text()); }catch(e){}
   throw new Error("Movy load failed");
 }
@@ -192,7 +203,7 @@ function genreRowHtml(movieGenres){
     '<div class="mv-genres">'+movieGenres.slice(0,12).map(g=>'<a class="mv-genre" href="#/movy/genre/movie/'+g.id+'?n='+encodeURIComponent(g.name)+'">'+esc(g.name)+'</a>').join("")+'</div></section>';
 }
 function errHtml(msg){
-  return '<div class="mv-err"><h2>Something went wrong</h2><p>'+esc(msg||"Refresh the page or try another server.")+'</p><p><button class="mv-btn mv-btnred" id="mvRetry">Retry</button></p></div>';
+  return '<div class="mv-err"><h2>Something went wrong</h2><p>'+esc(msg||"Refresh the page or try another server.")+'</p><p class="mv-secsub">Catalog unreachable \u2014 check connection/adblock, then tap Retry.</p><p><button class="mv-btn mv-btnred" id="mvRetry">Retry</button></p></div>';
 }
 
 // ---------- hero billboard carousel ----------
