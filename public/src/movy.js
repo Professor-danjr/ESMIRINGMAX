@@ -152,6 +152,17 @@ function corsUrls(u){
 }
 window.__mvDiag = [];
 function diagPush(s){ try{ window.__mvDiag.push(s); window.__mvDiag = window.__mvDiag.slice(-12); }catch(e){} }
+function diagErr(where, e){
+  try{
+    const m = (e && (e.message || e)) ? String(e.message || e).slice(0,120) : "unknown";
+    diagPush(where + ":" + m);
+  }catch(err){}
+}
+// capture async errors too (added once)
+if(!window.__mvErrHook){
+  window.__mvErrHook = true;
+  window.addEventListener("error", e=>{ try{ diagPush("win:"+String((e&&(e.message||e.error&&e.error.message))||"err").slice(0,100)); }catch(err){} });
+}
 async function tryJson(name, u, ms){
   try{
     const r = await fetchTO(u, ms||9000);
@@ -431,7 +442,7 @@ async function showHome(kind){
     wireArrows(viewEl());
     wireProvs(t);
     provGrid(8, t);
-  }catch(e){ if(t===tok){ viewEl().querySelector("#mvBody").innerHTML = errHtml(); wireRetry(()=>showHome(kind)); } }
+  }catch(e){ if(t===tok){ diagErr("home", e); viewEl().querySelector("#mvBody").innerHTML = errHtml(); wireRetry(()=>showHome(kind)); } }
 }
 // ---------- providers (Only on ...) ----------
 const PROVS = [
@@ -537,7 +548,7 @@ async function runSearch(q, t){
     box.innerHTML = items.length
       ? '<section class="mv-sec"><div class="mv-sechd"><h2>Results for \u201c'+esc(q)+'\u201d</h2></div><div class="mv-grid">'+items.map(cardHtml).join("")+'</div></section>'
       : '<div class="mv-err"><h2>No results</h2><p>Try another title.</p></div>';
-  }catch(e){ if(t===tok) box.innerHTML = errHtml(); }
+  }catch(e){ if(t===tok){ diagErr("search", e); box.innerHTML = errHtml(); } }
 }
 async function showGenre(type, gid, gname){
   const t = ++tok;
@@ -553,7 +564,7 @@ async function showGenre(type, gid, gname){
     viewEl().querySelector("#mvBody").innerHTML =
       '<div class="mv-pageh"><h1>'+esc(gname||"Genre")+'</h1></div>'+
       '<div class="mv-grid">'+items.map(cardHtml).join("")+'</div>';
-  }catch(e){ if(t===tok){ viewEl().querySelector("#mvBody").innerHTML = errHtml(); wireRetry(()=>showGenre(type,gid,gname)); } }
+  }catch(e){ if(t===tok){ diagErr("genre", e); viewEl().querySelector("#mvBody").innerHTML = errHtml(); wireRetry(()=>showGenre(type,gid,gname)); } }
 }
 function qsParse(qs){
   const o = {};
@@ -577,7 +588,7 @@ async function showWatch(type, id, qs){
     if(t!==tok) return;
     if(d.success === false) throw new Error("not found");
     renderWatch(d, type, id, qs, t);
-  }catch(e){ if(t===tok){ viewEl().querySelector("#mvBody").innerHTML = errHtml(); activateAds(); wireRetry(()=>showWatch(type,id,qs)); } }
+  }catch(e){ if(t===tok){ diagErr("watch", e); viewEl().querySelector("#mvBody").innerHTML = errHtml(); activateAds(); wireRetry(()=>showWatch(type,id,qs)); } }
 }
 function ageBadge(d, isSeries){
   try{
