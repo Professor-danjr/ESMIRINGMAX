@@ -764,6 +764,7 @@ function renderWatch(i){
     '<div class="lv-prevnext"><a class="lv-btn" href="#/livetv/watch/' + esc(country) + '/' + prev + '">\u2039 Prev</a>' +
     '<a class="lv-btn" href="#/livetv/watch/' + esc(country) + '/' + next + '">Next \u203a</a></div>' +
     '<p class="lv-geo">Kung black screen o ayaw tumugtog: posibleng Geo-blocked sa network mo (patayin muna ang VPN), o pansamantalang down ang feed.</p>';
+  try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); } }catch(e){}
   playUrl(c.url);
 }
 
@@ -1255,6 +1256,7 @@ async function showWatch(type, id, qs){
       cwSet(type, id, s, e);
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
+    try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); } }catch(e){}
     const wsea = document.getElementById("rvWSeasons");
     if(wsea) wsea.onclick = async ev => {
       const btn = ev.target && ev.target.closest ? ev.target.closest("[data-sea]") : null;
@@ -1691,6 +1693,7 @@ async function showWatch(id, qs){
       '<div class="rv-srvs" id="b7Srvs">' + SERVERS.map(n => '<button class="rv-srv' + (n === startName ? " on" : "") + '" data-b7-srv="' + esc(n) + '">' + esc(n) + "</button>").join("") + "</div>" +
       '<button class="rv-arrow" id="b7Next" aria-label="Next server">\u203a</button></div>' +
       '<p class="rv-note">Server: <b id="b7SrvName">' + esc(startName) + '</b> \u00b7 If it fails, tap \u2039 / \u203a.</p>';
+    try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); } }catch(e){}
     let cur = startName;
     const stat = m => { const el = document.getElementById("b7Stat"); if(el) el.textContent = m; };
     const frame = () => document.getElementById("b7Frame");
@@ -2308,6 +2311,7 @@ async function showWatch(slug, qs){
       '<div class="rv-srvs" id="npSrvs">' + urls.map(n => '<button class="rv-srv' + (n.name === startName ? " on" : "") + '" data-np-srv="' + esc(n.name) + '">' + esc(n.name) + "</button>").join("") + "</div>" +
       '<button class="rv-arrow" id="npNext" aria-label="Next server">\u203a</button></div>' +
       '<p class="rv-note">Server: <b id="npSrvName">' + esc(startName) + "</b> \u00b7 If it fails, tap \u2039 / \u203a.</p>";
+    try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); } }catch(e){}
     let cur = startName;
     const stat = m => { const el = document.getElementById("npStat"); if(el) el.textContent = m; };
     const frame = () => document.getElementById("npFrame");
