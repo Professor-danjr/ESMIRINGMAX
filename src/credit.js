@@ -1,28 +1,3 @@
-/* ESMIRINGMAX developer credit popup (Apple/iOS-style alert).
-   Shows on every site open, auto-closes after 2 seconds. */
-(() => {
-  function show() {
-    if (document.getElementById("esmCred")) return;
-    const bg = document.createElement("div");
-    bg.id = "esmCred";
-    bg.className = "esm-cred-bg";
-    bg.setAttribute("role", "dialog");
-    bg.setAttribute("aria-modal", "true");
-    bg.innerHTML = '<div class="esm-cred"><h3>ESMIRINGMAX</h3>'
-      + '<p>This website was developed by<br><b>Danilo Jr Esportuno</b></p>'
-      + '<button type="button" id="esmCredOk">Continue</button></div>';
-    document.body.appendChild(bg);
-    const close = () => {
-      clearTimeout(tm);
-      if (document.getElementById("esmCred")) bg.remove();
-    };
-    const tm = setTimeout(close, 2000);
-    document.getElementById("esmCredOk").onclick = close;
-  }
-  function init() {
-    if (document.readyState !== "loading") setTimeout(show, 600);
-    else document.addEventListener("DOMContentLoaded", () => setTimeout(show, 600));
-  }
-  window.ESM_Credit = { show, init };
-  init();
-})();
+/* Credit popup removed per user request (2026-12-09): no popup on site open.
+   Stub kept so any stale cached index.html that still loads this file stays silent. */
+window.ESM_Credit = { show: function(){}, init: function(){} };
