@@ -105,13 +105,27 @@ function fetchTO(url, ms, opts){
   const pr = fetch(url, Object.assign({}, opts||{}, c ? {signal:c.signal} : {}));
   return pr.then(r=>{ if(t) clearTimeout(t); return r; }, e=>{ if(t) clearTimeout(t); throw e; });
 }
-// movy api fetch: direct first, same-origin /proxy on network fail or 403 (CF/phone block)
+// movy api fetch: direct first, same-origin /proxy on network fail or 403 (CF/phone block), then public CORS proxies
 async function mvFetch(url, ms, opts){
   try{
     const r = await fetchTO(url, ms, opts);
     if(r.ok || (r.status !== 403 && r.status !== 0)) return r;
-  }catch(e){}
-  return fetchTO(proxyUrl(url), ms, opts);
+    diagPush("mv-direct:"+r.status);
+  }catch(e){ diagPush("mv-direct:fail"); }
+  try{
+    const r = await fetchTO(proxyUrl(url), ms, opts);
+    if(r.ok || (r.status !== 403 && r.status !== 0 && r.status !== 502)) return r;
+    diagPush("mv-proxy:"+r.status);
+  }catch(e){ diagPush("mv-proxy:fail"); }
+  const cs = corsUrls(url);
+  for(let i=0;i<cs.length;i++){
+    try{
+      const r = await fetchTO(cs[i], ms, opts);
+      if(r.ok || (r.status !== 403 && r.status !== 0 && r.status !== 502)) return r;
+      diagPush("mv-cors"+(i+1)+":"+r.status);
+    }catch(e){ diagPush("mv-cors"+(i+1)+":fail"); }
+  }
+  return fetchTO(url, ms, opts);
 }
 // normalize unknown source shapes -> {url,q}
 function normSrc(x){
@@ -130,13 +144,30 @@ function srcKind(url){
 }
 
 // ---------- tiny API layer (direct; db.wecollege.net allows CORS) ----------
-// fallback order: direct -> same-origin /proxy (beats phone DNS/adblock) -> superFetch plugin
+// fallback order: direct -> same-origin /proxy (beats phone DNS/adblock) -> public CORS proxies -> superFetch plugin
 function proxyUrl(u){ return "/proxy?url="+encodeURIComponent(u); }
+function corsUrls(u){
+  const e = encodeURIComponent(u);
+  return ["https://corsproxy.io/?url="+e, "https://api.allorigins.win/raw?url="+e];
+}
+window.__mvDiag = [];
+function diagPush(s){ try{ window.__mvDiag.push(s); window.__mvDiag = window.__mvDiag.slice(-12); }catch(e){} }
+async function tryJson(name, u, ms){
+  try{
+    const r = await fetchTO(u, ms||9000);
+    if(r.ok){ diagPush(name+":ok"); return await r.json(); }
+    diagPush(name+":"+r.status); return null;
+  }catch(e){ diagPush(name+":fail"); return null; }
+}
 async function dbJson(path){
   const url = DB + path;
-  try{ const r = await fetch(url, {credentials:"omit"}); if(r.ok) return await r.json(); }catch(e){}
-  try{ const r = await fetch(proxyUrl(url), {credentials:"omit"}); if(r.ok) return await r.json(); }catch(e){}
-  try{ const s = await root.superFetch(url); return JSON.parse(await s.text()); }catch(e){}
+  let j = await tryJson("direct", url);
+  if(j) return j;
+  j = await tryJson("proxy", proxyUrl(url));
+  if(j) return j;
+  const cs = corsUrls(url);
+  for(let i=0;i<cs.length;i++){ j = await tryJson("cors"+(i+1), cs[i]); if(j) return j; }
+  try{ const s = await root.superFetch(url); j = JSON.parse(await s.text()); diagPush("super:ok"); return j; }catch(e){ diagPush("super:fail"); }
   throw new Error("Movy load failed");
 }
 
@@ -203,7 +234,10 @@ function genreRowHtml(movieGenres){
     '<div class="mv-genres">'+movieGenres.slice(0,12).map(g=>'<a class="mv-genre" href="#/movy/genre/movie/'+g.id+'?n='+encodeURIComponent(g.name)+'">'+esc(g.name)+'</a>').join("")+'</div></section>';
 }
 function errHtml(msg){
-  return '<div class="mv-err"><h2>Something went wrong</h2><p>'+esc(msg||"Refresh the page or try another server.")+'</p><p class="mv-secsub">Catalog unreachable \u2014 check connection/adblock, then tap Retry.</p><p><button class="mv-btn mv-btnred" id="mvRetry">Retry</button></p></div>';
+  let dg = "";
+  try{ dg = (window.__mvDiag||[]).join(" "); }catch(e){}
+  return '<div class="mv-err"><h2>Something went wrong</h2><p>'+esc(msg||"Refresh the page or try another server.")+'</p><p class="mv-secsub">Catalog unreachable \u2014 check connection/adblock, then tap Retry.</p>'+
+  (dg?'<p class="mv-diag">diag: '+esc(dg)+'</p>':"")+'<p><button class="mv-btn mv-btnred" id="mvRetry">Retry</button></p></div>';
 }
 
 // ---------- hero billboard carousel ----------
