@@ -55,6 +55,14 @@ function errBox(path,e){
   viewEl().innerHTML = '<div class="bx-err"><h2>Failed to load</h2><p>Please check your connection and try again.</p><p class="mut"><button class="src-btn" id="bxRetry">Retry</button></p></div>';
   const b=document.getElementById("bxRetry"); if(b) b.onclick=()=>route();
 }
+// section file missing on the live upload (stale push / incomplete copy):
+// say so plainly instead of misfiring a bibamax fetch for the path
+function needMod(m,label,file){
+  if(m) return false;
+  viewEl().innerHTML = '<div class="bx-err"><h2>Update needed</h2><p>This page needs <b>'+esc(file)+'</b> but this upload does not have it. Re-copy the latest ZIP over your repo, Stage all, Commit, Push, then hard-refresh.</p><p class="mut"><button class="src-btn" id="bxRetry">Retry</button></p></div>';
+  const b=document.getElementById("bxRetry"); if(b) b.onclick=()=>route();
+  return true;
+}
 
 // ---------- Continue watching (same key as original) ----------
 const CW_KEY="bx_cw_v1";
@@ -312,17 +320,17 @@ async function route(){
   destroyHls(); window.scrollTo({top:0});
   setNav(path);
   // SineCenter (in-app Cineby clone)
-  if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
+  if(path==="/sine"||path.startsWith("/sine/")){ if(needMod(window.ESM_Sine,path,"src/sine.js")) return; window.ESM_Sine.route(path,qs); return; }
   // Movy (in-app movy.sx clone)
-  if(path==="/movy"||path.startsWith("/movy/")){ if(window.ESM_Movy){ window.ESM_Movy.route(path,qs); return; } }
+  if(path==="/movy"||path.startsWith("/movy/")){ if(needMod(window.ESM_Movy,path,"src/movy.js")) return; window.ESM_Movy.route(path,qs); return; }
   // Live TV (in-app IPTV via iptv-org playlists)
-  if(path==="/livetv"||path.startsWith("/livetv/")){ if(window.ESM_LiveTV){ window.ESM_LiveTV.route(path,qs); return; } }
+  if(path==="/livetv"||path.startsWith("/livetv/")){ if(needMod(window.ESM_LiveTV,path,"src/livetv.js")) return; window.ESM_LiveTV.route(path,qs); return; }
   // Rive (in-app rivestream.app-style clone)
-  if(path==="/rive"||path.startsWith("/rive/")){ if(window.ESM_Rive){ window.ESM_Rive.route(path,qs); return; } }
+  if(path==="/rive"||path.startsWith("/rive/")){ if(needMod(window.ESM_Rive,path,"src/rive.js")) return; window.ESM_Rive.route(path,qs); return; }
   // PinayClub18+ (manual uploads)
-  if(path==="/club"||path.startsWith("/club/")){ if(window.ESM_Club){ window.ESM_Club.route(path); return; } }
+  if(path==="/club"||path.startsWith("/club/")){ if(needMod(window.ESM_Club,path,"src/club.js")) return; window.ESM_Club.route(path); return; }
   // Hidden owner visitor-log list (unlinked #/owner/ route, not in any nav)
-  if(path==="/owner"||path==="/owner/"){ if(window.ESM_Owner){ window.ESM_Owner.route(); return; } }
+  if(path==="/owner"||path==="/owner/"){ if(needMod(window.ESM_Owner,path,"src/owner.js")) return; window.ESM_Owner.route(); return; }
   // search page? /?s=
   if((path==="/"&&qs.includes("s="))||path.startsWith("/search")){ return routeSearch(path+qs); }
   skeleton("Loading "+path+" \u2026");
