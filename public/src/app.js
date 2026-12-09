@@ -1873,7 +1873,12 @@ async function kxDetail(slug){
 }
 
 // ---------- servers (krx18's own names, resolved via their open player API) ----------
-const SERVERS = ["Server 1", "Server 2"];
+// Server 2 (mov18plus) first: Server 1 (playkrx18) refuses playback on foreign
+// domains ("The domain does not allow playback!"); Server 2 shows no such gate.
+const SERVERS = ["Server 2", "Server 1"];
+// NOTE: API source numbers are fixed by NAME (Server 1 -> 1, Server 2 -> 2),
+// NOT by SERVERS order — the display order changed to prefer Server 2.
+const SRV_NUM = { "Server 1": 1, "Server 2": 2 };
 async function resolveSrv(post, n){
   const u = KX + "/wp-json/dooplayer/v2/" + post + "/movie/" + n;
   try{
@@ -1889,7 +1894,7 @@ async function resolveSrv(post, n){
   const j2 = await r2.json();
   return j2.embed_url || "";
 }
-function getServer(){ try{ const s = localStorage.getItem(LS_SRV); if(s && SERVERS.indexOf(s) >= 0) return s; }catch(e){} return "Server 1"; }
+function getServer(){ try{ const s = localStorage.getItem(LS_SRV); if(s && SERVERS.indexOf(s) >= 0) return s; }catch(e){} return "Server 2"; }
 function setServer(n){ try{ localStorage.setItem(LS_SRV, n); }catch(e){} }
 
 // ---------- shared bits (rv/b7 styling, kx ids) ----------
@@ -2087,14 +2092,14 @@ async function showWatch(slug, qs){
       return;
     }
     const urls = {};
-    await Promise.all(SERVERS.map(async (n, i) => { try{ urls[n] = await resolveSrv(d.post, i + 1); }catch(e){ urls[n] = ""; } }));
+    await Promise.all(SERVERS.map(async (n) => { try{ urls[n] = await resolveSrv(d.post, SRV_NUM[n]); }catch(e){ urls[n] = ""; } }));
     if(t !== tok) return;
     const okFirst = SERVERS.filter(n => urls[n]);
     const startName = (qp.server && urls[qp.server]) ? qp.server : (SERVERS.indexOf(getServer()) >= 0 && urls[getServer()] ? getServer() : (okFirst[0] || SERVERS[0]));
     const b = document.getElementById("kxBody");
     if(!b) return;
     b.innerHTML = '<p class="rv-back"><a href="#/krx/movie/' + esc(d.slug) + '">\u2039 Back to details</a></p>' +
-      '<div class="rv-stage"><iframe id="kxFrame" title="player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>' +
+      '<div class="rv-stage"><iframe id="kxFrame" title="player" sandbox="allow-scripts allow-same-origin allow-forms allow-presentation" referrerpolicy="no-referrer" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>' +
       '<div class="rv-stat" id="kxStat">Finding the best server\u2026</div></div>' +
       (window.ESM_Ads ? ESM_Ads.slot("player") : "") +
       '<div class="rv-info">' + (d.poster ? '<img class="rv-infopost" src="' + esc(d.poster) + '" alt="">' : "") +
