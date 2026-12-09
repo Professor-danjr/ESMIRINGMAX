@@ -1770,7 +1770,7 @@ function dec(s){ try{ _tx = _tx || document.createElement("textarea"); _tx.inner
 function pretty(s){ try{ return dec(decodeURIComponent(String(s || "").replace(/\+/g, " ")).replace(/[-_]+/g, " ").replace(/\s+/g, " ").trim().replace(/\b\w/g, c => c.toUpperCase())); }catch(e){ return String(s || ""); } }
 
 // runtime style: hide bottom nav in np-mode (user req: no nav bar) + MNP badge/card logo
-if(!document.getElementById("esmNpCss")){ try{ const st = document.createElement("style"); st.id = "esmNpCss"; st.textContent = "body.np-mode .bnav{display:none}\n.np-mark{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 7px;border-radius:9px;background:linear-gradient(135deg,#0ea5e9,#1d4ed8);color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em}\n.esm-gate-mnp{position:relative}\n.np-cardlogo{position:absolute;top:0;left:0;width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;pointer-events:none}\n.np-cardlogo img{width:86%!important;aspect-ratio:auto!important;object-fit:contain!important;background:none!important}\n.np-eps{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 0}\n.np-ep{flex:0 0 auto;min-width:86px;text-align:center;background:#18181b;color:#d4d4d8;border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:9px 12px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}\n.np-ep.on{background:#0ea5e9;border-color:#0ea5e9;color:#04222e}\n"; document.head.appendChild(st); }catch(e){} }
+if(!document.getElementById("esmNpCss")){ try{ const st = document.createElement("style"); st.id = "esmNpCss"; st.textContent = "body.np-mode .bnav{display:none}\n.np-mark{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;padding:0 7px;border-radius:9px;background:linear-gradient(135deg,#0ea5e9,#1d4ed8);color:#fff;font-weight:800;font-size:15px;letter-spacing:.04em}\n.esm-gate-mnp{position:relative}\n.np-cardlogo{position:absolute;top:0;left:0;width:100%;aspect-ratio:3/4;display:flex;align-items:center;justify-content:center;pointer-events:none}\n.np-cardlogo img{width:86%!important;aspect-ratio:auto!important;object-fit:contain!important;background:none!important}\n.np-eps{display:flex;flex-wrap:wrap;gap:8px;padding:12px 16px 0}\n.np-ep{flex:0 0 auto;min-width:86px;text-align:center;background:#18181b;color:#d4d4d8;border:1px solid rgba(255,255,255,.12);border-radius:9px;padding:9px 12px;font-size:13px;font-weight:700;text-decoration:none;cursor:pointer}\n.np-ep.on{background:#0ea5e9;border-color:#0ea5e9;color:#04222e}\n#npVid{position:absolute;inset:0;width:100%;height:100%;background:#000}\n#npVid[hidden]{display:none}\n#npFrame[hidden]{display:none}\n"; document.head.appendChild(st); }catch(e){} }
 
 const GENRES = ["action", "action-adventure", "adventure", "animation", "comedy", "crime", "documentary", "drama", "family", "fantasy", "horror", "music", "mystery", "romance", "sci-fi-fantasy", "science-fiction", "thriller", "tv-movie", "war"];
 
@@ -1875,19 +1875,17 @@ function serversFromDoc(doc){
       if(src && out.every(o => o.src !== src)) out.push({ name: name, src: src });
     });
   }catch(e){}
-  // direct video embeds first (in page order), ad-gates + trailer last
+  // MNP policy (user req): movie pages keep VidLink ONLY (drop VidStream/VidPlay/Trailer/ad-gates).
+  // Episode pages (Info link back to the parent series) keep their single embed as-is —
+  // episodes have no VidLink to keep, and VMX/bibamax carries movies only (no episodes to match).
+  // A VMX version (bibamax match) is appended separately as its own "VMX" server on movie watch pages.
   try{
-    const gate = /morencius|earnvids|earn|short|linkbucks|ouo|shrink/i;
-    out.sort((a, b) => {
-      const ta = /^trailer$/i.test(a.name) ? 1 : 0, tb = /^trailer$/i.test(b.name) ? 1 : 0;
-      if(ta !== tb) return ta - tb; // trailer always last (not the movie)
-      const ga = gate.test(a.src + a.name) ? 1 : 0, gb = gate.test(b.src + b.name) ? 1 : 0;
-      if(ga !== gb) return ga - gb;
-      const sa = /\/embed\//i.test(a.src) || /vidsrc|vidlink|vidplay|filemoon|streamtape/i.test(a.src) ? 0 : 1, sb = /\/embed\//i.test(b.src) || /vidsrc|vidlink|vidplay|filemoon|streamtape/i.test(b.src) ? 0 : 1;
-      return sa - sb;
-    });
+    const info = doc.querySelector(".plyrnav .bnav.cent a[href]");
+    if(info) return out;
   }catch(e){}
-  return out;
+  try{
+    return out.filter(o => /vidlink/i.test(o.name) || /vidlink\.pro/i.test(o.src));
+  }catch(e){ return out; }
 }
 function episodesFromDoc(doc){
   const out = [];
@@ -1936,6 +1934,80 @@ async function mpDetail(slug){
 }
 function getServer(){ try{ const s = localStorage.getItem(LS_SRV); if(s) return s; }catch(e){} return ""; }
 function setServer(n){ try{ localStorage.setItem(LS_SRV, n); }catch(e){} }
+// ---------- VMX cross-match (bibamax.ph mirror of the MNP title) ----------
+// MNP watch shows VidLink only; when the same title exists on VMX (bibamax),
+// a "VMX" server button is appended and plays the bibamax HLS/MP4/embed.
+const VBX = "https://bibamax.ph";
+const vmxCache = new Map();
+function npKillHls(){ try{ if(window._npHls){ try{ window._npHls.destroy(); }catch(e){} window._npHls = null; } }catch(e){} try{ const v = document.getElementById("npVid"); if(v){ try{ v.pause(); }catch(e){} } }catch(e){} }
+function vmxNorm(x){ try{ return dec(String(x == null ? "" : x)).toLowerCase().replace(/\(?\b(19|20)\d{2}\b\)?/g, " ").replace(/[^a-z0-9 ]+/g, " ").replace(/\s+/g, " ").trim(); }catch(e){ return String(x || "").toLowerCase(); } }
+function vmxScore(q, c){ if(!q || !c) return 0; if(q === c) return 100; if(c.indexOf(q) >= 0 || q.indexOf(c) >= 0) return 85; const qt = q.split(" ").filter(Boolean), ct = c.split(" ").filter(Boolean); if(!qt.length || !ct.length) return 0; const set = new Set(ct); let hit = 0; qt.forEach(w => { if(set.has(w)) hit++; }); return Math.round(hit / Math.max(qt.length, ct.length) * 100); }
+async function vmxJson(url){
+  try{
+    const rf = (window.root && window.root.superFetch) || window.superFetch || (typeof root !== "undefined" ? root.superFetch : null);
+    if(rf){ const r = await rf(url); if(r){ if(typeof r.json === "function"){ const j = await r.json(); if(j) return j; } if(typeof r.text === "function"){ const t = await r.text(); if(t && t.length > 10){ try{ return JSON.parse(t); }catch(e){} } } } }
+  }catch(e){}
+  try{ const pr = await fetch("/proxy?url=" + encodeURIComponent(url), { credentials: "omit" }); if(pr.ok){ const j = await pr.json(); if(j) return j; } }catch(e){}
+  const r2 = await fetch(url, { credentials: "omit" });
+  if(!r2.ok) throw new Error("VMX " + r2.status);
+  return await r2.json();
+}
+function vmxDecodeAttr(x){ try{ const t = document.createElement("textarea"); t.innerHTML = String(x || ""); return t.value; }catch(e){ return String(x || ""); } }
+async function vmxFind(title, year){
+  const qn = vmxNorm(title);
+  if(!qn) return null;
+  let j = null;
+  try{ j = await vmxJson(VBX + "/api/search-suggest?q=" + encodeURIComponent(String(title).trim().slice(0, 80))); }catch(e){ return null; }
+  if(!j) return null;
+  const pool = [].concat(j.titles || [], j.series || [], j.shorts || []).filter(x => x && (x.url || x.title));
+  let best = null, bestSc = 0;
+  pool.forEach(it => {
+    const cn = vmxNorm(it.title || "");
+    if(!cn) return;
+    let sc = vmxScore(qn, cn);
+    try{ if(year && sc > 0 && String(it.sub || it.tag || "").indexOf(String(year)) >= 0) sc += 2; }catch(e){}
+    if(sc > bestSc){ bestSc = sc; best = it; }
+  });
+  if(!best || bestSc < 60) return null;
+  return { title: best.title || "", url: best.url || "", score: bestSc };
+}
+async function vmxSourcesFor(pageUrl){
+  let full = String(pageUrl || "");
+  if(full.charAt(0) === "/") full = VBX + full;
+  if(full.indexOf("http") !== 0) full = VBX + "/" + full.replace(/^\/+/, "");
+  const html = await mpText(full);
+  let doc = null;
+  try{ doc = new DOMParser().parseFromString(html, "text/html"); }catch(e){ return null; }
+  const box = doc ? doc.querySelector("[data-player-box]") : null;
+  if(!box) return null;
+  let sources = [];
+  try{ sources = JSON.parse(vmxDecodeAttr(box.getAttribute("data-sources") || "[]")); }catch(e){ sources = []; }
+  sources = (sources || []).filter(x => x && x.url);
+  if(!sources.length) return null;
+  const pref = { hls: 0, mp4: 1, iframe: 2 };
+  sources.sort((a, b) => ((pref[a.type] !== undefined ? pref[a.type] : 9) - (pref[b.type] !== undefined ? pref[b.type] : 9)));
+  let poster = box.getAttribute("data-poster") || "";
+  if(poster && poster.indexOf("http") !== 0 && poster.indexOf("//") !== 0 && poster.charAt(0) === "/") poster = VBX + poster;
+  return { sources: sources, title: box.getAttribute("data-title") || "", poster: poster, page: full };
+}
+async function vmxResolve(title, year){
+  const key = vmxNorm(title);
+  if(!key) return null;
+  if(vmxCache.has(key)){
+    try{ const c = vmxCache.get(key); if(c && typeof c.then === "function") return await c; return c; }catch(e){ return null; }
+  }
+  const p = (async () => {
+    const hit = await vmxFind(title, year);
+    if(!hit) return null;
+    try{
+      const det = await vmxSourcesFor(hit.url);
+      if(!det) return null;
+      return { hit: hit, sources: det.sources, poster: det.poster, vmxTitle: det.title || hit.title, page: det.page };
+    }catch(e){ return null; }
+  })();
+  vmxCache.set(key, p);
+  try{ const r = await p; vmxCache.set(key, r); return r; }catch(e){ vmxCache.set(key, null); return null; }
+}
 
 // ---------- shared bits (rv/b7 styling, np ids) ----------
 function npHead(active){
@@ -2128,7 +2200,7 @@ async function showSearch(q){
 // ----- detail -----
 async function showDetail(slug){
   const t = ++tok;
-  heroStop();
+  heroStop(); npKillHls();
   viewEl().innerHTML = shellOpen("") + '<div id="npBody">' + loadHtml() + "</div>" + npFoot() + "</div>";
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{
@@ -2143,7 +2215,7 @@ async function showDetail(slug){
     } else if(d.servers.length){
       action = '<div class="rv-detbtns"><a class="rv-btn" href="#/mnp/watch/' + esc(d.slug) + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4.87v14.26c0 .8.87 1.28 1.54.85l11.2-7.13a1 1 0 0 0-1.7L8.54 4.02C7.87 3.6 7 4.07 7 4.87Z"></path></svg><span>Watch Now</span></a></div>';
     } else {
-      action = '<p class="b7-count">No playable source found for this title.</p>';
+      action = '<p class="b7-count" id="npVmxCheck">Checking VMX version\u2026</p>';
     }
     b.innerHTML =
       '<div class="rv-det">' + (d.backdrop ? '<img class="rv-detbd" src="' + esc(d.backdrop) + '" alt="">' : "") + '<div class="rv-detvig"></div>' +
@@ -2159,13 +2231,24 @@ async function showDetail(slug){
       (d.cast.length ? '<section class="rv-sec"><div class="rv-sechd"><h2>Cast</h2></div><div style="padding:0 16px">' +
         d.cast.map(c => '<span class="b7-tag">' + esc(c) + "</span>").join("") + "</div></section>" : "") +
       (d.rel.length ? '<section class="rv-sec"><div class="rv-sechd"><h2>More Like This</h2></div>' + gridHtml(d.rel) + "</section>" : "");
+    if(!isSeries && !d.servers.length){
+      vmxResolve(d.title, d.year).then(vmx => {
+        if(t !== tok) return;
+        const el = document.getElementById("npVmxCheck");
+        if(!el) return;
+        if(vmx && vmx.sources && vmx.sources.length){
+          el.outerHTML = '<div class="rv-detbtns"><a class="rv-btn" href="#/mnp/watch/' + esc(d.slug) + '"><svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M7 4.87v14.26c0 .8.87 1.28 1.54.85l11.2-7.13a1 1 0 0 0-1.7L8.54 4.02C7.87 3.6 7 4.07 7 4.87Z"></path></svg><span>Watch Now</span></a></div><p class="b7-count">Also available on VMX.</p>';
+        } else {
+          el.textContent = "No playable source found for this title.";
+        }
+      }).catch(() => { if(t !== tok) return; const el = document.getElementById("npVmxCheck"); if(el) el.textContent = "No playable source found for this title."; });
+    }
   }catch(e){ if(t !== tok) return; const b = document.getElementById("npBody"); if(b){ b.innerHTML = errHtml("Title not found."); wireRetry(() => showDetail(slug)); } }
 }
 
-// ----- watch -----
 async function showWatch(slug, qs){
   const t = ++tok;
-  heroStop();
+  heroStop(); npKillHls();
   const qp = qsParse(qs);
   viewEl().innerHTML = shellOpen("") + '<div id="npBody">' + loadHtml("Loading player\u2026") + "</div>" + npFoot() + "</div>";
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
@@ -2183,20 +2266,39 @@ async function showWatch(slug, qs){
         sibIdx = sibs.findIndex(e => e.slug === slug);
       }catch(e){}
     }
-    const urls = d.servers;
-    if(!urls.length){
+    const urls = d.servers.slice(); // VidLink only (serversFromDoc policy)
+    const stored = getServer();
+    const wantVmx = qp.server === "VMX" || (!qp.server && stored === "VMX");
+    if(!urls.length && !isEp){
+      // No VidLink — hold the page and check VMX before giving up.
+      const b0 = document.getElementById("npBody");
+      if(b0) b0.innerHTML = '<p class="rv-back"><a href="#/mnp/title/' + esc(backSlug) + '">\u2039 ' + esc(backLabel) + "</a></p>" +
+        '<div class="rv-load"><div class="rv-spin"></div><p>Checking VMX version\u2026</p></div>';
+      let vmx0 = null;
+      try{ vmx0 = await vmxResolve(d.title, d.year); }catch(e){ vmx0 = null; }
+      if(t !== tok) return;
+      if(!vmx0 || !vmx0.sources || !vmx0.sources.length){
+        const b9 = document.getElementById("npBody");
+        if(b9) b9.innerHTML = errHtml("No playable source matched this title.");
+        wireRetry(() => showWatch(slug, qs));
+        return;
+      }
+      urls.push({ name: "VMX", src: "", vmxSources: vmx0.sources, vmxTitle: vmx0.vmxTitle });
+    } else if(!urls.length){
       const b = document.getElementById("npBody");
       if(b) b.innerHTML = errHtml("No playable source matched this title.");
       wireRetry(() => showWatch(slug, qs));
       return;
     }
-    const stored = getServer();
-    const startName = (qp.server && urls.some(u => u.name === qp.server)) ? qp.server : ((stored && urls.some(u => u.name === stored)) ? stored : urls[0].name);
+    let startName = urls[0].name;
+    if(qp.server && urls.some(u => u.name === qp.server)) startName = qp.server;
+    else if(!qp.server && stored && urls.some(u => u.name === stored)) startName = stored;
     const b = document.getElementById("npBody");
     if(!b) return;
     const sibBtn = (e2, label) => e2 ? '<a class="rv-btn rv-btndim" href="#/mnp/watch/' + esc(e2.slug) + '"><span>' + label + " " + esc(e2.num || e2.title) + "</span></a>" : "";
     b.innerHTML = '<p class="rv-back"><a href="#/mnp/title/' + esc(backSlug) + '">\u2039 ' + esc(backLabel) + "</a></p>" +
       '<div class="rv-stage"><iframe id="npFrame" title="player" referrerpolicy="no-referrer-when-downgrade" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>' +
+      '<video id="npVid" controls playsinline preload="auto" hidden></video>' +
       '<div class="rv-stat" id="npStat">Finding the best server\u2026</div></div>' +
       (window.ESM_Ads ? ESM_Ads.slot("player") : "") +
       '<div class="rv-info"><div><h1>' + esc(d.title) + "</h1>" +
@@ -2209,18 +2311,67 @@ async function showWatch(slug, qs){
     let cur = startName;
     const stat = m => { const el = document.getElementById("npStat"); if(el) el.textContent = m; };
     const frame = () => document.getElementById("npFrame");
+    const vid = () => document.getElementById("npVid");
     const byName = n => urls.filter(u => u.name === n)[0];
     function mark(on){
       document.querySelectorAll("#npSrvs .rv-srv").forEach(x => x.classList.toggle("on", x.getAttribute("data-np-srv") === on));
       const nm = document.getElementById("npSrvName"); if(nm) nm.textContent = on;
     }
+    function stopVid(){ const v = vid(); if(v){ try{ v.pause(); }catch(e){} } if(window._npHls){ try{ window._npHls.destroy(); }catch(e){} window._npHls = null; } }
     function play(name){
       cur = name; mark(name); setServer(name);
+      stopVid();
       const u = byName(name);
-      if(!u){ stat(name + " has no embed \u2014 tap \u203a for the next server."); const f0 = frame(); if(f0) f0.removeAttribute("src"); return; }
-      stat("Loading " + name + "\u2026");
-      const f = frame();
-      if(f) f.src = u.src;
+      const f = frame(), v = vid();
+      if(!u){ stat(name + " has no embed \u2014 tap \u203a for the next server."); if(f) f.removeAttribute("src"); return; }
+      if(u.vmxSources && u.vmxSources.length){
+        const list = u.vmxSources;
+        const playVmxAt = (idx) => {
+          if(t !== tok) return;
+          if(idx >= list.length){ stat("VMX failed \u2014 tap \u203a for the next server."); return; }
+          const s0 = list[idx];
+          const f2 = frame(), v2 = vid();
+          if(s0.type === "iframe"){
+            stopVid();
+            if(v2){ v2.hidden = true; v2.removeAttribute("src"); }
+            if(f2){ f2.hidden = false; stat("Loading VMX (embed)\u2026"); f2.src = s0.url; }
+            return;
+          }
+          if(f2){ f2.hidden = true; f2.removeAttribute("src"); }
+          if(v2){
+            stopVid();
+            v2.hidden = false;
+            stat("Loading VMX (" + String(s0.type).toUpperCase() + ")\u2026");
+            const begin = () => { try{ const pr = v2.play(); if(pr && pr.catch) pr.catch(() => { if(t === tok) stat("VMX ready \u2014 tap play."); }); }catch(e){} };
+            v2.onplaying = () => { if(t === tok) stat("Playing via VMX"); };
+            v2.onerror = () => { if(t === tok) playVmxAt(idx + 1); };
+            if(s0.type === "hls" && window.Hls && window.Hls.isSupported()){
+              try{
+                const h = new window.Hls({ maxBufferLength: 24, capLevelToPlayerSize: true });
+                window._npHls = h;
+                h.loadSource(s0.url); h.attachMedia(v2);
+                h.on(window.Hls.Events.MANIFEST_PARSED, begin);
+                h.on(window.Hls.Events.ERROR, (_, dd) => {
+                  if(!dd || !dd.fatal) return;
+                  if(t !== tok) return;
+                  try{ h.destroy(); }catch(e){}
+                  if(window._npHls === h) window._npHls = null;
+                  playVmxAt(idx + 1);
+                });
+              }catch(e){ try{ v2.src = s0.url; }catch(e2){} }
+            } else {
+              try{ v2.src = s0.url; }catch(e){}
+            }
+            if(!(s0.type === "hls" && window.Hls && window.Hls.isSupported())){
+              v2.addEventListener("loadedmetadata", begin, { once: true });
+            }
+          }
+        };
+        playVmxAt(0);
+        return;
+      }
+      if(v){ v.hidden = true; }
+      if(f){ f.hidden = false; stat("Loading " + name + "\u2026"); f.src = u.src; }
     }
     const ord = () => urls.map(u => u.name);
     const prev = document.getElementById("npPrev");
@@ -2234,16 +2385,32 @@ async function showWatch(slug, qs){
     };
     const fr0 = frame();
     if(fr0){
-      fr0.onload = () => { if(t === tok) stat("Playing via " + cur); };
+      fr0.onload = () => { if(t === tok && !fr0.hidden) stat("Playing via " + cur); };
       fr0.onerror = () => { if(t === tok) stat(cur + " failed \u2014 tap \u203a for the next server."); };
     }
     play(startName);
+    if(!isEp){
+      vmxResolve(d.title, d.year).then(vmx => {
+        if(t !== tok) return;
+        if(!vmx || !vmx.sources || !vmx.sources.length) return;
+        if(urls.some(u => u.name === "VMX")) return;
+        urls.push({ name: "VMX", src: "", vmxSources: vmx.sources, vmxTitle: vmx.vmxTitle });
+        const bx = document.getElementById("npSrvs");
+        if(bx && !bx.querySelector('[data-np-srv="VMX"]')){
+          const btn = document.createElement("button");
+          btn.className = "rv-srv"; btn.setAttribute("data-np-srv", "VMX"); btn.textContent = "VMX";
+          bx.appendChild(btn);
+        }
+        stat("VMX version found \u2014 tap VMX to play it.");
+        if(wantVmx) play("VMX");
+      }).catch(() => {});
+    }
   }catch(e){ if(t !== tok) return; const b = document.getElementById("npBody"); if(b){ b.innerHTML = errHtml("Could not load this title."); wireRetry(() => showWatch(slug, qs)); } }
 }
 
 // ---------- route ----------
 function route(path, qs){
-  heroStop();
+  heroStop(); try{ npKillHls(); }catch(e){}
   curPath = path; curQs = qs || "";
   if(!npAgeOk()){ npGate(); return; }
   const sub = path.replace(/^\/mnp\/?/, "/");
