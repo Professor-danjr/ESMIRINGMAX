@@ -420,7 +420,7 @@ function interceptForms(){
 }
 const _renderMainDoc = renderMainDoc;
 renderMainDoc = function(doc,path){ _renderMainDoc(doc,path); $$("#bxView form").forEach(f=>{ if(f.dataset.bxHooked) return; f.dataset.bxHooked="1"; f.addEventListener("submit",e=>{ e.preventDefault(); const fd=new FormData(f); const qs=new URLSearchParams(fd).toString(); const act=f.getAttribute("action")||path||"/"; go(act+(qs?"?"+qs:"")); }); }); const mi=document.getElementById("bxMobIn"); if(mi&&!mi.dataset.hooked){ mi.dataset.hooked="1"; mi.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go("/?s="+encodeURIComponent(mi.value.trim())); } }); } };
-initTheme(); initSearch(); initCinemaBar(); route();
+initTheme(); initSearch(); initCinemaBar(); window.__ESM_boot = function(){ try{ route(); }catch(e){} }; // boot deferred: first route() runs at file end, after vendored modules register
 })();
 
 /* ===== VENDORED: livetv.js (inlined so mobile-git pushes can't drop it) ===== */
@@ -1273,3 +1273,7 @@ document.addEventListener("click", e=>{
 });
 window.ESM_Rive = { route: route };
 })();
+/* boot runner (v39 fix): the app IIFE above stashes its first route() in window.__ESM_boot
+   and it runs HERE — after the vendored livetv/rive modules register. A refresh on
+   #/rive or #/livetv used to hit the "Update needed" guard because route() ran first. */
+(function(){ try{ var f = window.__ESM_boot; window.__ESM_boot = null; if(typeof f === "function") f(); }catch(e){} })();
