@@ -43,7 +43,7 @@ update storage.buckets set file_size_limit = 157286400 where id = 'club-media';
 
 -- visitor log (owner-only reads: NO select policy, so anon can INSERT a visit
 -- row but never list them; read them in Dashboard > Table Editor > club_visits)create table if not exists public.club_visits (
-  id bigint generated always as identity primary key,
+  id bigserial primary key,
   created_at timestamptz not null default now(),
   page text not null default '/',
   device text not null default '',

@@ -190,6 +190,7 @@ function cinemaBarHtml(active){
     '<select class="sn-cinsel" id="esmCinemaSel">'+
     '<option value="/movies/vmx/"'+(active==="vmx"?" selected":"")+'>VMX</option>'+
     '<option value="/sine/"'+(active==="sine"?" selected":"")+'>SineCenter</option>'+
+    '<option value="/movy/"'+(active==="movy"?" selected":"")+'>Movy</option>'+
     '<option value="/club/"'+(active==="club"?" selected":"")+'>PinayClub18+</option>'+
     '</select></div>';
 }
@@ -229,6 +230,7 @@ function renderGate(){
     '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p><p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p><p class="esm-online" hidden><span class="esm-dot"></span><b data-online-count>connecting&#8230;</b></p></div><div class="esm-gate-cards" id="esmGateCards">'+
     '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
     sineCard+
+    '<a class="esm-gate-card" href="#/movy/"><img src="src/images/movy.jpg" alt="Movy"><span>MOVY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" id="esmGateClub" href="#/club/"><img src="src/images/club.jpg" alt="PinayClub18+"><span>PINAYCLUB18+</span><small>Tap to enter &rsaquo;</small></a>'+
     '</div><div class="esm-gate-dots" id="esmGateDots"></div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
@@ -307,6 +309,8 @@ async function route(){
   setNav(path);
   // SineCenter (in-app Cineby clone)
   if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
+  // Movy (in-app movy.sx clone)
+  if(path==="/movy"||path.startsWith("/movy/")){ if(window.ESM_Movy){ window.ESM_Movy.route(path,qs); return; } }
   // PinayClub18+ (manual uploads)
   if(path==="/club"||path.startsWith("/club/")){ if(window.ESM_Club){ window.ESM_Club.route(path); return; } }
   // Hidden owner visitor-log list (unlinked #/owner/ route, not in any nav)
@@ -336,6 +340,7 @@ async function routeSearch(full){
 }
 function setNav(path){
   document.body.classList.toggle("sn-mode", path==="/sine"||path.startsWith("/sine/"));
+  document.body.classList.toggle("mv-mode", path==="/movy"||path.startsWith("/movy/"));
   $$("[data-nav]").forEach(a=>{
     const p=a.getAttribute("href").slice(1);
     const on = p==="/" ? (path==="/") : path.startsWith(p);
@@ -344,6 +349,11 @@ function setNav(path){
   $$("[data-snav]").forEach(a=>{
     const v=a.getAttribute("data-snav");
     const on = v==="home" ? (path==="/sine"||path==="/sine/") : v==="movies" ? (path==="/sine/movies"||path.startsWith("/sine/watch/movie")) : (path==="/sine/series"||path.startsWith("/sine/watch/series"));
+    a.classList.toggle("on",!!on);
+  });
+  $$("[data-mvnav]").forEach(a=>{
+    const v=a.getAttribute("data-mvnav");
+    const on = v==="home" ? (path==="/movy"||path==="/movy/") : v==="movies" ? (path==="/movy/movies"||path.startsWith("/movy/watch/movie")) : v==="series" ? (path==="/movy/series"||path.startsWith("/movy/watch/series")) : v==="list" ? (path==="/movy/list") : (path==="/movy/anime");
     a.classList.toggle("on",!!on);
   });
 }
