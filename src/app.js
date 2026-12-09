@@ -508,9 +508,37 @@ let countries = [];   // [code, ...]
 let channels = [];    // full list for current country
 let country = "ph";
 let filt = { q: "", g: "" };
-try{ const c = localStorage.getItem(LS_COUNTRY); if(c) country = c; }catch(e){}
-function saveCountry(){ try{ localStorage.setItem(LS_COUNTRY, country); }catch(e){} }
+// default is always Philippines on entry (user req); switching country is session-only
 
+// channel thumbnails: embedded PH map (instant) + runtime logos.csv for other countries
+const LV_PH_LOGOS = {"963EasyRock.ph":"https://i.imgur.com/IMFwHbp.png","A2Z.ph":"https://i.imgur.com/1zsdloF.png","ABSCBNSportsPlusActionGlobal.ph":"https://i.imgur.com/944fbor.png","ANC.ph":"https://i.imgur.com/odwRbRk.png","ANCGlobal.ph":"https://i.imgur.com/qhldvIo.png","AbanteTV.ph":"https://upload.wikimedia.org/wikipedia/commons/d/d9/Abante_masthead.svg","AksyonTVInternational.ph":"https://i.imgur.com/oesGsK5.png","AliwChannel23.ph":"https://i.imgur.com/8q1BkZ3.png","AllTV.ph":"https://i.imgur.com/vuzKeNN.png","AngDatingDaan.ph":"https://upload.wikimedia.org/wikipedia/en/c/c4/Ang_Dating_Daan_New_Logo.png","BanderaNewsTV.ph":"https://i.imgur.com/OYZbv3Y.jpeg","BeeTV7Butuan.ph":"https://i.imgur.com/P7qInmb.png","BilyonaryoNewsChannel.ph":"https://i.imgur.com/iTH9Z0j.png","BlastSports.ph":"https://i.imgur.com/OTgENko.png","BrigadaNewsTV.ph":"https://i.imgur.com/rSGksRP.jpeg","BuKo.ph":"https://i.imgur.com/RTKu1jF.jpg","CCTN47.ph":"https://i.imgur.com/IFpAmvW.png","CLTV36.ph":"https://i.imgur.com/2fGhl7q.png","CNNPhilippines.ph":"https://i.imgur.com/PNymaxE.png","CartoonChannelPH.ph":"https://static-cdn.jtvnw.net/jtv_user_pictures/af449718-cdf7-4357-b308-30edb3ac6eff-profile_image-300x300.png","CartoonNetwork.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/8/80/Cartoon_Network_2010_logo.svg/960px-Cartoon_Network_2010_logo.svg.png","CineMo.ph":"https://i.imgur.com/rGAOD3f.png","CinemaOne.ph":"https://upload.wikimedia.org/wikipedia/en/thumb/6/6d/Cinema_One_2013_logo.svg/960px-Cinema_One_2013_logo.svg.png","CinemaOneGlobal.ph":"https://i.imgur.com/zN8mfDR.png","Colours.ph":"https://i.imgur.com/It67tnm.png","CongressTV.ph":"https://i.imgur.com/0wJdri5.png","DWAN1206.ph":"https://upload.wikimedia.org/wikipedia/en/b/b5/DWAN1206_IBCRadio.png","DWIZNewsTV.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/a/a1/Dwiznewlogo.webp/1280px-Dwiznewlogo.webp.png","DZMMTeleRadyo.ph":"https://i.imgur.com/qKyLqhd.png","DZMMTeleRadyoGlobal.ph":"https://i.imgur.com/qKyLqhd.png","DZRHNewsTV.ph":"https://i.imgur.com/qe1QqZh.png","DepEdTV.ph":"https://i.imgur.com/3BiY6mI.png","DreamstarTV.ph":"https://i.imgur.com/Y1GzH4i.png","ETC.ph":"https://i.imgur.com/Kx4dgbR.png","EUROTVNEWS.ph":"https://i.imgur.com/MxK2f5g.png","EZShop.ph":"https://i.imgur.com/CQANeT6.png","FoxLife.ph":"https://i.imgur.com/O2miSLA.png","GMALifeTV.ph":"https://i.imgur.com/SojROZW.png","GMANewsTV.ph":"https://i.imgur.com/f1LyHro.png","GMAPinoyTV.ph":"https://i.imgur.com/cWCVP3j.png","GMAPinoyTVAsiaPacific.ph":"https://i.imgur.com/A6wa6vK.png","GMAPinoyTVMiddleEast.ph":"https://i.imgur.com/UvWAqDM.png","GMAPinoyTVUSACanada.ph":"https://i.imgur.com/nWbJCc0.png","GMATV.ph":"https://i.imgur.com/cGvKkQy.png","GTV.ph":"https://i.imgur.com/rWhamwh.png","GoldenNationNetwork.ph":"https://i.imgur.com/HtPjeiu.png","GreatCommissionTV.ph":"https://i.imgur.com/8cvikOo.png","HUBCHRGD.ph":"https://kotepihib.neocities.org/mcharged.png","HUBFamily.ph":"https://kotepihib.neocities.org/mfamily.png","HUBJunior.ph":"https://kotepihib.neocities.org/mjunior.png","Hallypop.ph":"https://i.imgur.com/6s7VLY4.png","HeartofAsiaChannel.ph":"https://i.imgur.com/Ul8a3KP.png","History.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/0/01/History_%282021%29.svg/500px-History_%282021%29.svg.png","HopeChannelPhilippines.ph":"https://i.imgur.com/LB2vmMt.png","HorseRacing.ph":"https://i.imgur.com/bt139Vs.png","IBC13.ph":"https://i.imgur.com/1KaTUOo.png","IHeartMovies.ph":"https://i.imgur.com/CoM791e.png","INCRadio.ph":"https://i.imgur.com/y2Nrr68.png","INCTV.ph":"https://i.imgur.com/iC11uWK.png","Jam883.ph":"https://upload.wikimedia.org/wikipedia/commons/b/b9/Jam883.png","JeepneyTV.ph":"https://i.imgur.com/RNxfhcc.png","JelexieRadio.ph":"https://static-media.streema.com/media/cache/36/b7/36b799cb401c48376b03c7c53be5d9c3.jpg","KMoviesPinoy.ph":"https://i.imgur.com/V7na1lH.png","KapamilyaChannel.ph":"https://upload.wikimedia.org/wikipedia/en/thumb/f/f2/Kapamilya_Channel_Logo_2020.svg/960px-Kapamilya_Channel_Logo_2020.svg.png","KapatidTV5.ph":"https://i.imgur.com/xb5lkwG.png","KnowledgeChannel.ph":"https://i.imgur.com/YrmMWXD.png","KoolTV.ph":"https://yt3.googleusercontent.com/opqPJfc0Ptd9ohl4R-2hPjaquIAdWuqvRb0T_LBCmfyGznIvfGN0HOlcWZk6Lj2jk11s2Zlk=s1200-c-k-c0x00ffffff-no-rj","LifeTVAsia.ph":"https://i.imgur.com/xUr7A4V.png","LifestyleNetwork.ph":"https://i.imgur.com/RxKtsen.png","Lifetime.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9c/Logo_Lifetime_2020.svg/960px-Logo_Lifetime_2020.svg.png","Liga.ph":"https://i.imgur.com/bRb0Tlv.png","LightTV.ph":"https://i.imgur.com/bsjhl6L.png","LivingAsiaChannel.ph":"https://i.imgur.com/q3UToRM.png","Magic899.ph":"https://i1.sndcdn.com/artworks-26briZyv3GjlLrIe-xkElxA-t1080x1080.jpg","MediaPilipinasTV.ph":"https://i.imgur.com/KbqpLis.png","MetroChannel.ph":"https://i.imgur.com/mRMPwfl.jpg","MindanowNetwork.ph":"https://i.imgur.com/xBlYirh.jpeg","Myx.ph":"https://i.imgur.com/pbHuUuV.png","MyxMiddleEast.ph":"https://i.imgur.com/ajLKbQv.png","NBATVPhilippines.ph":"https://i.imgur.com/X0wl61N.png","NCAANXT.ph":"https://i.imgur.com/eQ3kL2Q.png","NationalGeographic.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/f/fc/Natgeologo.svg/960px-Natgeologo.svg.png","Net25.ph":"https://i.imgur.com/dhvihdA.png","News5.ph":"https://i.imgur.com/k24LyEj.png","Nickelodeon.ph":"https://i.imgur.com/E84jnP8.png","NudgeSportsChannel.ph":"https://i.imgur.com/TW0hapZ.png","NuevaEcijaTV48.ph":"https://i.imgur.com/B0AoxFO.jpeg","OneMediaNetwork.ph":"https://i.imgur.com/fyfZkKg.png","OneNews.ph":"https://i.imgur.com/odnYpZz.png","OnePH.ph":"https://i.imgur.com/UU2VvGd.png","OneScreen.ph":"https://i.imgur.com/b6BEAO9.png","OneSports.ph":"https://i.imgur.com/ig5PBMu.png","OneSportsPlus.ph":"https://i.imgur.com/06nHy8c.png","OrasngHimala.ph":"https://i.imgur.com/UjXSgKu.png","PBARush.ph":"https://i.imgur.com/t0Xonrf.png","PBO.ph":"https://i.imgur.com/HZURi7d.png","PEPTV.ph":"https://i.imgur.com/jMavTTw.png","PIE.ph":"https://i.imgur.com/pF9xv5y.png","PRTVPrimeMedia.ph":"https://i.imgur.com/PuRlo5y.png","PRTVTacloban.ph":"https://i.imgur.com/TZADrmx.jpg","PTV.ph":"https://i.imgur.com/MMccHNd.png","PTV4.ph":"https://i.imgur.com/T3jDOEq.png","PTVSportsNetwork.ph":"https://i.imgur.com/1OuaIUS.png","ParamountNetwork.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/9/9f/Paramount_Network.svg/960px-Paramount_Network.svg.png","PilipinasHD.ph":"https://i.imgur.com/77AzXva.png","PinoyBoxOfficeGlobal.ph":"https://i.imgur.com/iNKge45.png","PinoyHits.ph":"https://i.imgur.com/UUMzjkc.jpg","PinoyXtremeChannel.ph":"https://i.imgur.com/GlSP8PX.png","PremierFootball.ph":"https://i.imgur.com/lKjXwtG.png","PremierSports.ph":"https://i.imgur.com/BURPHzI.png","PremierSports2.ph":"https://i.imgur.com/UQeXWd2.png","PremierTennis.ph":"https://i.imgur.com/NWXA4oW.png","RJDigiTV.ph":"https://i.imgur.com/i0iZQ5G.png","RNGLuzon.ph":"https://i.imgur.com/PZeBKWy.png","RPTV.ph":"https://i.imgur.com/ZgSEwq9.png","RadyoBandidoTV.ph":"https://i.imgur.com/JrNir4R.png","RadyoPilipinasRadyoPubliko.ph":"https://upload.wikimedia.org/wikipedia/commons/8/87/RP-RadyoPubliko-logo.png","RockofManilaTV.ph":"https://i.imgur.com/Pg2jrLe.png","SMNI.ph":"https://i.imgur.com/9QhVnqY.jpg","SMNINewsChannel.ph":"https://i.imgur.com/OZA4xPq.png","SariSariChannel.ph":"https://i.imgur.com/maRKxLS.png","ShopTV.ph":"https://i.imgur.com/TR6xkuy.jpg","SolarFlix.ph":"https://i.imgur.com/kdf2Rrw.png","SolarLearning.ph":"https://i.imgur.com/zx6TYaO.png","SolarSports.ph":"https://i.imgur.com/BjeAJa6.png","TAPActionFlix.ph":"https://i.imgur.com/45Y6iXq.png","TAPEdge.ph":"https://i.imgur.com/ljey69u.png","TAPMovies.ph":"https://upload.wikimedia.org/wikipedia/commons/0/06/TapMovies-ph.png","TAPSports.ph":"https://i.imgur.com/4GmuJMD.png","TAPTV.ph":"https://i.imgur.com/1Fkh0Vx.png","TV5.ph":"https://i.imgur.com/g3Q1qLK.png","TVMaria.ph":"https://i.imgur.com/yhIM9yU.png","TVShopPhilippines.ph":"https://i.imgur.com/aO5nlem.png","TVUP.ph":"https://i.imgur.com/Won8vka.png","TagalizedMovieChannel.ph":"https://i.imgur.com/jr9Qm2M.png","TeleNovelaChannel.ph":"https://i.imgur.com/5hyjR8C.png","TeleRadyoSerbisyo.ph":"https://i.imgur.com/NGmP4a4.png","TimelessTV.ph":"https://i.ytimg.com/vi/PPtu918zUo0/hqdefault.jpg","TrueTV.ph":"https://i.imgur.com/SL1I39D.png","TruthChannel.ph":"https://i.imgur.com/NRuM9Xt.png","UAAPVarsityChannel.ph":"https://i.imgur.com/5eMWH98.jpg","UNTV.ph":"https://i.imgur.com/gFcpYSJ.png","UniversalChannel.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/2/22/Universal_Channel_2013.png/960px-Universal_Channel_2013.png","Veritas846.ph":"https://i.imgur.com/7Ry02N8.jpeg","VivaCinema.ph":"https://i.imgur.com/Bwcj1Oc.png","WarnerTV.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/5/5e/Warner2018LA.png/960px-Warner2018LA.png","WilTV.ph":"https://upload.wikimedia.org/wikipedia/commons/thumb/0/0d/WILTV_logo.svg/1920px-WILTV_logo.svg.png","WordofGodNetwork.ph":"https://i.imgur.com/uITQxQ6.png"};
+let lvLogoMap = null, lvLogoLoading = "";
+function lvBaseId(c){ return String((c && c.id) || "").replace(/@.*$/, ""); }
+function lvLogoFor(c){ if(c.logo) return c.logo; const id = lvBaseId(c); if(LV_PH_LOGOS[id]) return LV_PH_LOGOS[id]; if(lvLogoMap && lvLogoMap[id]) return lvLogoMap[id]; return ""; }
+async function lvEnsureLogos(code, t){
+  if(code === "ph" || lvLogoMap || lvLogoLoading) return;
+  lvLogoLoading = code;
+  try{
+    const txt = await lvText("https://raw.githubusercontent.com/iptv-org/database/master/data/logos.csv");
+    if(t !== tok || country !== code) return;
+    const map = {}, suf = "." + code.toLowerCase();
+    const rows = String(txt).split(/\r?\n/);
+    for(let i = 1; i < rows.length; i++){
+      const L = rows[i]; if(!L) continue;
+      const p = L.split(","); if(p.length < 8) continue;
+      const url = p.slice(7).join(",");
+      if(!/^https:\/\//.test(url)) continue;
+      const ch = p[0]; if(ch.length < 4 || ch.slice(-suf.length).toLowerCase() !== suf) continue;
+      const sc = (p[2] === "TRUE" ? 2 : 0) + (/PNG|JPG|JPEG/i.test(p[6]) ? 1 : 0);
+      if(!map[ch] || sc > map[ch].s) map[ch] = { u: url, s: sc };
+    }
+    lvLogoMap = {};
+    for(const k in map) lvLogoMap[k] = map[k].u;
+    diagPush("logos:" + Object.keys(lvLogoMap).length);
+    channels.forEach(c => { if(!c.logo){ const l = lvLogoFor(c); if(l) c.logo = l; } });
+    if(t === tok && viewEl().querySelector("#lvBody") && document.querySelector(".lv-grid")) renderHome();
+  }catch(e){ diagPush("logos:fail"); }finally{ if(lvLogoLoading === code) lvLogoLoading = ""; }
+}
 // ---------- player ----------
 function stopLv(){
   try{ if(window._lvHls){ window._lvHls.destroy(); window._lvHls = null; } }catch(e){ window._lvHls = null; }
@@ -578,7 +606,9 @@ async function showHome(){
     if(countries.indexOf(country) < 0) country = countries.indexOf("ph") >= 0 ? "ph" : countries[0];
     channels = await loadChannels(country);
     if(t !== tok) return;
+    channels.forEach(c => { if(!c.logo){ const l = lvLogoFor(c); if(l) c.logo = l; } });
     renderHome();
+    lvEnsureLogos(country, t);
   }catch(e){ if(t === tok){ diagErr("home", e); const b = viewEl().querySelector("#lvBody"); if(b) b.innerHTML = errHtml("Hindi makuha ang channel list \u2014 check connection/adblock, tapos Retry."); wireRetry(showHome); } }
 }
 async function loadCountries(){
@@ -613,7 +643,7 @@ function filtered(){
 }
 function logoHtml(c){
   const letter = esc((c.name || "?").trim().charAt(0).toUpperCase() || "?");
-  const im = c.logo ? '<img src="' + esc(c.logo) + '" alt="" loading="lazy" onerror="this.style.display=\'none\'">' : "";
+  const im = c.logo ? '<img src="' + esc(c.logo) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.style.display=\'none\'">' : "";
   return '<span class="lv-logoBox"><span class="lv-letter">' + letter + '</span>' + im + '</span>';
 }
 function tagOf(name){
@@ -641,7 +671,7 @@ function renderHome(){
     '<p class="lv-count">' + list.length + ' channels \u00b7 ' + esc(cname(country)) + '</p>' +
     (list.length ? '<div class="lv-grid">' + cards + '</div>' : '<div class="lv-err"><p>Walang channel na tumama sa hanap.</p></div>');
   const cs = document.getElementById("lvCountry");
-  if(cs) cs.onchange = () => { country = cs.value; saveCountry(); filt.g = ""; filt.q = ""; showHome(); };
+  if(cs) cs.onchange = () => { country = cs.value; filt.g = ""; filt.q = ""; showHome(); };
   const gr = document.getElementById("lvGroup");
   if(gr) gr.onchange = () => { filt.g = gr.value; renderHome(); };
   const q = document.getElementById("lvQ");
