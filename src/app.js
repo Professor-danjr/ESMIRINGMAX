@@ -1423,7 +1423,7 @@ function embUrl(srv, tmdb){
   if(srv === "AZUTE") return "https://vidrock.to/movie/" + tmdb;
   return "https://braflix.dev/embed/movie/" + tmdb;
 }
-function getServer(){ try{ const s = localStorage.getItem(LS_SRV); if(s && SERVERS.indexOf(s) >= 0) return s; }catch(e){} return "VIDSRC"; }
+function getServer(){ try{ const s = localStorage.getItem(LS_SRV); if(s && SERVERS.indexOf(s) >= 0) return s; }catch(e){} return "Vidsrc HD"; }
 function setServer(n){ try{ localStorage.setItem(LS_SRV, n); }catch(e){} }
 function pickStart(id, preferred){ return preferred; }
 
