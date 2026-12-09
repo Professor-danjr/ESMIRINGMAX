@@ -191,6 +191,8 @@ function cinemaBarHtml(active){
     '<option value="/movies/vmx/"'+(active==="vmx"?" selected":"")+'>VMX</option>'+
     '<option value="/sine/"'+(active==="sine"?" selected":"")+'>SineCenter</option>'+
     '<option value="/movy/"'+(active==="movy"?" selected":"")+'>Movy</option>'+
+    '<option value="/livetv/"'+(active==="livetv"?" selected":"")+'>Live TV</option>'+
+    '<option value="/rive/"'+(active==="rive"?" selected":"")+'>Rive</option>'+
     '<option value="/club/"'+(active==="club"?" selected":"")+'>PinayClub18+</option>'+
     '</select></div>';
 }
@@ -231,6 +233,8 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
     sineCard+
     '<a class="esm-gate-card" href="#/movy/"><img src="src/images/movy.jpg" alt="Movy"><span>MOVY</span><small>Tap to enter &rsaquo;</small></a>'+
+    '<a class="esm-gate-card" href="#/livetv/"><img src="src/images/livetv.jpg" alt="Live TV"><span>LIVE TV</span><small>Tap to enter &rsaquo;</small></a>'+
+    '<a class="esm-gate-card" href="#/rive/"><img src="src/images/rive.jpg" alt="Rive"><span>RIVE</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" id="esmGateClub" href="#/club/"><img src="src/images/club.jpg" alt="PinayClub18+"><span>PINAYCLUB18+</span><small>Tap to enter &rsaquo;</small></a>'+
     '</div><div class="esm-gate-dots" id="esmGateDots"></div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
@@ -311,6 +315,10 @@ async function route(){
   if(path==="/sine"||path.startsWith("/sine/")){ if(window.ESM_Sine){ window.ESM_Sine.route(path,qs); return; } }
   // Movy (in-app movy.sx clone)
   if(path==="/movy"||path.startsWith("/movy/")){ if(window.ESM_Movy){ window.ESM_Movy.route(path,qs); return; } }
+  // Live TV (in-app IPTV via iptv-org playlists)
+  if(path==="/livetv"||path.startsWith("/livetv/")){ if(window.ESM_LiveTV){ window.ESM_LiveTV.route(path,qs); return; } }
+  // Rive (in-app rivestream.app-style clone)
+  if(path==="/rive"||path.startsWith("/rive/")){ if(window.ESM_Rive){ window.ESM_Rive.route(path,qs); return; } }
   // PinayClub18+ (manual uploads)
   if(path==="/club"||path.startsWith("/club/")){ if(window.ESM_Club){ window.ESM_Club.route(path); return; } }
   // Hidden owner visitor-log list (unlinked #/owner/ route, not in any nav)
@@ -341,6 +349,8 @@ async function routeSearch(full){
 function setNav(path){
   document.body.classList.toggle("sn-mode", path==="/sine"||path.startsWith("/sine/"));
   document.body.classList.toggle("mv-mode", path==="/movy"||path.startsWith("/movy/"));
+  document.body.classList.toggle("lv-mode", path==="/livetv"||path.startsWith("/livetv/"));
+  document.body.classList.toggle("rv-mode", path==="/rive"||path.startsWith("/rive/"));
   $$("[data-nav]").forEach(a=>{
     const p=a.getAttribute("href").slice(1);
     const on = p==="/" ? (path==="/") : path.startsWith(p);
