@@ -1793,12 +1793,20 @@ function kxGate(after){
 function gateEntry(){ kxGate(() => { location.hash = "#/krx/"; }); }
 
 // ---------- catalog scraping ----------
+// data loader: Perchance superFetch -> Cloudflare /proxy -> direct
+// (superFetch alone fails on the deployed worker domain — same lesson as LiveTV)
 async function kxText(url){
-  const rf = (window.root && window.root.superFetch) || window.superFetch || (typeof root !== "undefined" ? root.superFetch : null);
-  if(!rf) throw new Error("KRX no fetch plugin");
-  const r = await rf(url);
-  if(!r.ok) throw new Error("KRX " + r.status);
-  return r.text();
+  try{
+    const rf = (window.root && window.root.superFetch) || window.superFetch || (typeof root !== "undefined" ? root.superFetch : null);
+    if(rf){ const r = await rf(url); if(r && r.ok){ const t = await r.text(); if(t && t.length > 200) return t; } }
+  }catch(e){}
+  try{
+    const pr = await fetch("/proxy?url=" + encodeURIComponent(url), { credentials: "omit" });
+    if(pr.ok){ const t = await pr.text(); if(t && t.length > 200) return t; }
+  }catch(e){}
+  const r2 = await fetch(url, { credentials: "omit" });
+  if(!r2.ok) throw new Error("KRX " + r2.status);
+  return r2.text();
 }
 const seen = new Map();
 function parseArts(html, featOnly){
@@ -1867,10 +1875,19 @@ async function kxDetail(slug){
 // ---------- servers (krx18's own names, resolved via their open player API) ----------
 const SERVERS = ["Server 1", "Server 2"];
 async function resolveSrv(post, n){
-  const r = await fetch(KX + "/wp-json/dooplayer/v2/" + post + "/movie/" + n);
-  if(!r.ok) throw new Error("srv " + r.status);
-  const j = await r.json();
-  return j.embed_url || "";
+  const u = KX + "/wp-json/dooplayer/v2/" + post + "/movie/" + n;
+  try{
+    const rf = (window.root && window.root.superFetch) || window.superFetch || (typeof root !== "undefined" ? root.superFetch : null);
+    if(rf){ const r = await rf(u); if(r && r.ok){ const j = await r.json(); if(j && j.embed_url) return j.embed_url; } }
+  }catch(e){}
+  try{
+    const pr = await fetch("/proxy?url=" + encodeURIComponent(u), { credentials: "omit" });
+    if(pr.ok){ const j = await pr.json(); if(j && j.embed_url) return j.embed_url; }
+  }catch(e){}
+  const r2 = await fetch(u, { credentials: "omit" });
+  if(!r2.ok) throw new Error("srv " + r2.status);
+  const j2 = await r2.json();
+  return j2.embed_url || "";
 }
 function getServer(){ try{ const s = localStorage.getItem(LS_SRV); if(s && SERVERS.indexOf(s) >= 0) return s; }catch(e){} return "Server 1"; }
 function setServer(n){ try{ localStorage.setItem(LS_SRV, n); }catch(e){} }
