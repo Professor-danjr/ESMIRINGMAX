@@ -250,22 +250,24 @@ function renderGate(){
     '</div><div class="esm-gate-dots" id="esmGateDots"></div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   gateCoverflow();
-  // PinayClub18+ card always asks "Are you 18?" on every tap
-  const gc=document.getElementById("esmGateClub");
-  if(gc) gc.addEventListener("click",(e)=>{
-    if(window.ESM_Club && window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); }
-  });
+  // PinayClub18+ age gate is handled by delegated clicks inside gateCoverflow (covers loop clones)
 }
 
 // ---------- Gate coverflow slider: center card magnified + warped ----------
 function gateCoverflow(){
   const track=document.getElementById("esmGateCards"); if(!track) return;
   const dotsBox=document.getElementById("esmGateDots");
+  const real=Array.prototype.slice.call(track.querySelectorAll(".esm-gate-card"));
+  if(!real.length) return;
+  const NC=real.length;
+  // infinite loop: sandwich the real set between two id-stripped clones.
+  // a settled scroll resting in a clone zone is jumped back to the identical
+  // middle-set spot instantly (same pixels, invisible) — swipe forever either way.
+  if(NC>1){ const ch=track.innerHTML.replace(/ id="esmGateClub"/g,""); track.innerHTML=ch+track.innerHTML+ch; }
   const cards=Array.prototype.slice.call(track.querySelectorAll(".esm-gate-card"));
-  if(!cards.length) return;
-  if(dotsBox){ dotsBox.innerHTML=cards.map((_,i)=>'<button type="button" aria-label="Card '+(i+1)+'" data-dot="'+i+'"></button>').join(""); }
+  if(dotsBox){ dotsBox.innerHTML=real.map((_,i)=>'<button type="button" aria-label="Card '+(i+1)+'" data-dot="'+i+'"></button>').join(""); }
   const dots=dotsBox?Array.prototype.slice.call(dotsBox.querySelectorAll("button")):[];
-  let ticking=false;
+  let ticking=false,scrollT=0;
   // fixed px card width + side padding so edge cards can reach the center
   // (percent flex-basis breaks once big padding shrinks the content box)
   function fitPad(){
@@ -274,6 +276,23 @@ function gateCoverflow(){
     const pad=Math.max(8,Math.floor((avail-cardW)/2));
     cards.forEach(c=>{ c.style.flex="0 0 "+cardW+"px"; c.style.maxWidth=cardW+"px"; });
     track.style.paddingLeft=pad+"px"; track.style.paddingRight=pad+"px";
+  }
+  // settled in a clone zone? jump to the identical middle-set spot (invisible).
+  // shift = whole cards (N pitches), never scrollWidth/3 — inter-set gaps skew that.
+  function normalize(){
+    if(NC<2||down) return;
+    const n=cards.length,cw=track.clientWidth/2;
+    const ctr=i=>cards[i].offsetLeft+cards[i].offsetWidth/2-cw;
+    const lo=ctr(NC),hi=ctr(2*NC-1);
+    const step=(cards[n-1].offsetLeft-cards[0].offsetLeft)/(n-1)*NC;
+    if(!(step>0)) return;
+    let nsl=track.scrollLeft,g=0;
+    while(nsl<lo-0.5&&g++<8) nsl+=step;
+    g=0;
+    while(nsl>hi+0.5&&g++<8) nsl-=step;
+    nsl=Math.round(nsl);
+    if(nsl!==track.scrollLeft){ track.scrollLeft=nsl; }
+    paint();
   }
   function paint(){
     ticking=false;
@@ -295,20 +314,27 @@ function gateCoverflow(){
       card.classList.toggle("is-center",ad<0.35);
       if(ad<bestD){bestD=ad;best=i;}
     });
-    dots.forEach((b,i)=>b.classList.toggle("on",i===best));
+    dots.forEach((b,i)=>b.classList.toggle("on",i===(NC>1?best%NC:best)));
   }
-  function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(paint); } }
+  function onScroll(){ if(!ticking){ ticking=true; requestAnimationFrame(paint); } clearTimeout(scrollT); scrollT=setTimeout(normalize,160); }
   track.addEventListener("scroll",onScroll,{passive:true});
+  track.addEventListener("scrollend",normalize);
   window.addEventListener("resize",()=>{ fitPad(); onScroll(); });
-  dots.forEach((b,i)=>{ b.onclick=()=>{ cards[i].scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"}); }; });
+  dots.forEach((b,i)=>{ b.onclick=()=>{ const t=cards[NC>1?NC+i:i]; if(t) t.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"}); }; });
+  // PinayClub18+ card always asks "Are you 18?" on every tap (delegated: covers loop clones)
+  track.addEventListener("click",e=>{
+    const a=e.target&&e.target.closest?e.target.closest('a[href="#/club/"]'):null;
+    if(!a) return;
+    if(window.ESM_Club&&window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); }
+  });
   // drag-to-scroll (desktop mouse)
   let down=false,sx=0,sl=0,moved=0;
   track.addEventListener("pointerdown",e=>{ down=true;moved=0;sx=e.clientX;sl=track.scrollLeft;track.classList.add("drag"); });
   window.addEventListener("pointermove",e=>{ if(!down)return; const dx=e.clientX-sx; if(Math.abs(dx)>4){moved=1;track.scrollLeft=sl-dx;} });
   window.addEventListener("pointerup",()=>{ down=false;track.classList.remove("drag"); },{passive:true});
   track.addEventListener("click",e=>{ if(moved){ e.preventDefault();e.stopPropagation();moved=0; } },true);
-  // start with middle card centered
-  const mid=Math.floor(cards.length/2);
+  // start with middle card of the middle set centered
+  const mid=(NC>1?NC:0)+Math.floor(NC/2);
   fitPad();
   requestAnimationFrame(()=>{ cards[mid].scrollIntoView({inline:"center",block:"nearest"}); paint(); });
   setTimeout(paint,120);
