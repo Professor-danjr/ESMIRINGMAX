@@ -155,13 +155,19 @@ function diagPush(s){ try{ window.__mvDiag.push(s); window.__mvDiag = window.__m
 function diagErr(where, e){
   try{
     const m = (e && (e.message || e)) ? String(e.message || e).slice(0,120) : "unknown";
-    diagPush(where + ":" + m);
+    let st = "";
+    if(e && e.stack){
+      const lines = String(e.stack).split("\n").slice(0,4).join(" ").replace(/https?:\/\/[^ )]+/g, "").replace(/\s+/g, " ");
+      st = " |" + lines.slice(0,200);
+    }
+    diagPush(where + ":" + m + st);
   }catch(err){}
 }
 // capture async errors too (added once)
 if(!window.__mvErrHook){
   window.__mvErrHook = true;
   window.addEventListener("error", e=>{ try{ diagPush("win:"+String((e&&(e.message||e.error&&e.error.message))||"err").slice(0,100)); }catch(err){} });
+  window.addEventListener("unhandledrejection", e=>{ try{ const r = e && e.reason; diagPush("promise:"+String((r&&(r.message||r))||"err").slice(0,120)); }catch(err){} });
 }
 async function tryJson(name, u, ms){
   try{
