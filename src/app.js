@@ -551,7 +551,8 @@ function playUrl(url){
 
 // ---------- shared bits ----------
 function lvHead(active){
-  return '<div class="lv-hd"><a class="lv-brand" href="#/livetv/"><span class="lv-logo">LIVE</span><b>TV</b></a>' +
+  return (window.ESM_Ads ? ESM_Ads.slot("top") : "") + (window.ESM_cinemaBar ? window.ESM_cinemaBar("livetv") : "") +
+    '<div class="lv-hd"><a class="lv-brand" href="#/livetv/"><span class="lv-logo">LIVE</span><b>TV</b></a>' +
     '<nav class="lv-hnav"><a class="' + (active === "home" ? "on" : "") + '" href="#/livetv/">Channels</a></nav></div>';
 }
 function lvFoot(){
@@ -676,6 +677,7 @@ function renderWatch(i){
   if(!b) return;
   b.innerHTML = '<p class="lv-back"><a href="#/livetv/">\u2039 Back to channels</a></p>' +
     '<div class="lv-stage"><video id="lvVid" controls playsinline preload="auto"></video><p class="lv-hint" id="lvHint" hidden></p></div>' +
+    (window.ESM_Ads ? ESM_Ads.slot("player") : "") +
     '<div class="lv-info">' + logoHtml(c) + '<div><h1>' + esc(cleanName(c.name)) + '</h1>' +
     '<p class="lv-meta">' + esc(cname(country)) + (c.group ? ' \u00b7 ' + esc(c.group) : "") + (tag ? ' \u00b7 ' + esc(tag) : "") + '</p></div></div>' +
     '<div class="lv-prevnext"><a class="lv-btn" href="#/livetv/watch/' + esc(country) + '/' + prev + '">\u2039 Prev</a>' +
@@ -874,8 +876,10 @@ function wireHero(t){
 // ---------- views ----------
 let tok = 0;
 function killHero(){ heroStop(); }
+function rvAdsTop(){ return (window.ESM_Ads ? ESM_Ads.slot("top") : ""); }
+function rvAdsPlayer(){ return (window.ESM_Ads ? ESM_Ads.slot("player") : ""); }
 function shellOpen(active){
-  return '<div class="rv">' + rvHead(active);
+  return '<div class="rv">' + rvAdsTop() + (window.ESM_cinemaBar ? window.ESM_cinemaBar("rive") : "") + rvHead(active);
 }
 
 // ----- home -----
@@ -1123,6 +1127,7 @@ async function showWatch(type, id, qs){
     b.innerHTML = '<p class="rv-back"><a href="#/rive/' + type + '/' + id + '">\u2039 Back to details</a></p>' +
       '<div class="rv-stage"><iframe id="rvFrame" title="player" allow="autoplay; fullscreen; encrypted-media; picture-in-picture" allowfullscreen></iframe>' +
       '<div class="rv-stat" id="rvStat">Finding the best server\u2026</div></div>' +
+      rvAdsPlayer() +
       '<div class="rv-info"><img class="rv-infopost" src="' + esc(it.poster) + '" alt=""><div><h1>' + esc(it.title) + '</h1>' +
       '<p class="rv-meta">' + esc(yearOf(it.date)) + (!M ? ' \u00b7 S' + s + ' E' + e : "") + (it.rating ? ' \u00b7 \u2605 ' + Number(it.rating).toFixed(1) : "") + '</p></div></div>' +
       '<div class="rv-srvrow"><button class="rv-arrow" id="rvPrev" aria-label="Previous server">\u2039</button>' +
