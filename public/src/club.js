@@ -218,7 +218,7 @@ async function showPost(id){
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     return isVideo(f.type)
-      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></video></div>'
+      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto;visibility:hidden" data-cbv="1"></video></div>'
       : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
   }).join("");
   const dots = multi ? p.files.map((f,i)=>'<button class="cb-dot" data-i="'+i+'" aria-label="file '+(i+1)+'" style="width:10px;height:10px;border-radius:20px;border:0;cursor:pointer;background:'+(i===0?"#fff":"rgba(255,255,255,.35)")+'"></button>').join("") : "";
@@ -297,15 +297,18 @@ async function showPost(id){
     }).join("<br>");
     // hit-test: which element actually paints the left-edge strip where the
     // white bar appears? (proves page element vs outside-the-page system UI)
-    const midY = sr.top + Math.min(Math.max(sr.height - 10, 0), 200);
+    // Probe the VISIBLE middle of the video (not slider-top, which may be
+    // scrolled off-screen) at several heights around it.
+    const visTop = Math.max(sr.top, 110), visBot = Math.min(sr.bottom, window.innerHeight - 260);
+    const yMid = Math.round((visTop + visBot) / 2);
     const hits = [4,12,24,48].map(x=>{
-      const el = document.elementFromPoint(x, midY);
+      const el = document.elementFromPoint(x, yMid);
       return x+"px:"+(el ? (el.tagName+"."+String(el.className).split(" ").slice(0,2).join(".")).slice(0,44) : "none");
     }).join(" ");
     d = document.createElement("div");
     d.id = "cbDiag";
     d.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:rgba(0,0,0,.92);color:#0f0;font:11px/1.6 monospace;padding:10px;border:1px solid #0f0;border-radius:8px;white-space:pre-wrap;max-height:46vh;overflow:auto";
-    d.innerHTML = "build="+(window.ESM_BUILD||"?")+" idx="+curIdx()+" scroll="+Math.round(slider.scrollLeft*10)/10+"/"+slider.clientWidth+" innerW="+window.innerWidth+" docOver="+(document.documentElement.scrollWidth-document.documentElement.clientWidth)+"<br>slider@("+Math.round(sr.left)+","+Math.round(sr.top)+") "+Math.round(sr.width)+"x"+Math.round(sr.height)+"<br>"+rows+"<br>hit@"+Math.round(midY)+":"+hits+"<br>(tap counter 5x to close)";
+    d.innerHTML = "build="+(window.ESM_BUILD||"?")+" idx="+curIdx()+" scroll="+Math.round(slider.scrollLeft*10)/10+"/"+slider.clientWidth+" innerW="+window.innerWidth+" docOver="+(document.documentElement.scrollWidth-document.documentElement.clientWidth)+"<br>slider@("+Math.round(sr.left)+","+Math.round(sr.top)+") "+Math.round(sr.width)+"x"+Math.round(sr.height)+"<br>"+rows+"<br>hit@"+yMid+":"+hits+"<br>(tap counter 5x to close)";
     document.body.appendChild(d);
   };
   if(count || tagL){
@@ -325,6 +328,16 @@ async function showPost(id){
   if(dotsEl0) dotsEl0.querySelectorAll(".cb-dot").forEach(d=>{ d.onclick = ()=>goTo(Number(d.getAttribute("data-i")||"0")); });
   const stripEl0 = document.getElementById("cbStrip");
   if(stripEl0) stripEl0.querySelectorAll(".cb-th2").forEach(b=>{ b.onclick = ()=>goTo(Number(b.getAttribute("data-i")||"0")); });
+  // cold-open race fix: keep each video invisible until its first frame can
+  // actually paint at final size (or 3s fallback). Otherwise Chrome may paint
+  // the native controls for a momentarily-narrow element and strand a stale
+  // white control slice at the slide's left edge on slow/mobile layout.
+  const reveal = (v)=>{ try{ v.style.visibility = "visible"; }catch(e){} };
+  slider.querySelectorAll("video").forEach(v=>{
+    v.addEventListener("canplay", ()=>reveal(v), { once:true });
+    v.addEventListener("playing", ()=>reveal(v), { once:true });
+    setTimeout(()=>reveal(v), 3000);
+  });
   // deterministic start (beats refresh scroll-restore landing between slides)
   // + re-settle after video metadata arrives (intrinsic size can shift layout).
   try{ slider.scrollLeft = 0; }catch(e){}
