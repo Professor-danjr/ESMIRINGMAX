@@ -232,7 +232,7 @@ async function showPost(id){
   body.innerHTML =
     '<section class="mplay">'+
     (multi ? '<div id="cbMulti" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#e11d48;color:#fff;font-size:12px;font-weight:800;letter-spacing:.4px;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-align:center">'+p.files.length+' FILES IN THIS POST \u2022 SWIPE \u2039 \u203a OR TAP A NUMBER</div>' : "")+
-    '<div style="position:relative">'+
+    '<div style="position:relative;overflow:hidden">'+
     '<div class="cb-slider" id="cbSlider">'+slides+'</div>'+
     (multi ? '<div id="cbTagL" style="position:absolute;top:8px;left:8px;z-index:3;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">1 / '+p.files.length+'</div>'+
     '<div style="position:absolute;top:8px;right:8px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">'+p.files.length+' FILES</div>' : "")+
@@ -255,7 +255,9 @@ async function showPost(id){
   const goTo = (i)=>{
     i = Math.min(p.files.length-1, Math.max(0, i));
     const w = slider.clientWidth||1;
-    try{ slider.scrollTo({ left: i*w, behavior:"smooth" }); }catch(e){ slider.scrollLeft = i*w; }
+    // instant jump: smooth animation + mandatory snap can fight mid-flight and
+    // settle between slides (split-screen seam). Deterministic > fancy here.
+    try{ slider.scrollTo({ left: i*w, behavior:"auto" }); }catch(e){ slider.scrollLeft = i*w; }
   };
   const curIdx = ()=>{
     const w = slider.clientWidth||1;
@@ -268,7 +270,7 @@ async function showPost(id){
     // snap-correct: if we settled between slides (fling shortfall, refresh
     // restore, subpixel drift), ease to the exact snap point so no neighbour
     // sliver (play button slice) ever peeks at the edge.
-    if(Math.abs(raw - i*w) > 8){ try{ slider.scrollTo({ left: i*w, behavior:"smooth" }); }catch(e){ slider.scrollLeft = i*w; } }
+    if(Math.abs(raw - i*w) > 8){ try{ slider.scrollTo({ left: i*w, behavior:"auto" }); }catch(e){ slider.scrollLeft = i*w; } }
     if(count) count.textContent = (i+1)+" / "+p.files.length;
     if(tagL) tagL.textContent = (i+1)+" / "+p.files.length;
     const dotsEl = document.getElementById("cbDots");
