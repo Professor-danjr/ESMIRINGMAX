@@ -217,9 +217,15 @@ async function showPost(id){
   const multi = p.files.length > 1;
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
-    return isVideo(f.type)
-      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto;visibility:hidden" data-cbv="1"></video></div>'
-      : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
+    if(isVideo(f.type)){
+      // NO `controls` until first tap: Chrome's native overlay play button is
+      // what strands at the slide's left edge (painted mid-flight/at a
+      // straddle, then never repositioned). Our own tap-to-play overlay is
+      // normal DOM — it can never misplace. Tap adds controls + plays.
+      return '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;position:relative;transform:translateZ(0)"><video src="'+esc(url)+'" playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto" data-cbv="1"></video>'+
+      '<button class="cb-play" data-i="'+i+'" aria-label="play video '+(i+1)+'" style="position:absolute;inset:0;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0);border:0;padding:0;cursor:pointer;z-index:2"><span style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 18px rgba(0,0,0,.5)"><span style="width:0;height:0;border-top:11px solid transparent;border-bottom:11px solid transparent;border-left:18px solid #111;margin-left:5px"></span></span></button></div>';
+    }
+    return '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
   }).join("");
   const dots = multi ? p.files.map((f,i)=>'<button class="cb-dot" data-i="'+i+'" aria-label="file '+(i+1)+'" style="width:10px;height:10px;border-radius:20px;border:0;cursor:pointer;background:'+(i===0?"#fff":"rgba(255,255,255,.35)")+'"></button>').join("") : "";
   const strip = multi ? p.files.map((f,i)=>{
@@ -271,6 +277,13 @@ async function showPost(id){
     // restore, subpixel drift), ease to the exact snap point so no neighbour
     // sliver (play button slice) ever peeks at the edge.
     if(Math.abs(raw - i*w) > 8){ try{ slider.scrollTo({ left: i*w, behavior:"auto" }); }catch(e){ slider.scrollLeft = i*w; } }
+    // settle: restore controls stripped for the flight — they rebuild at the
+    // now-exact geometry, so a stranded native overlay can never survive a swipe.
+    slider.querySelectorAll("video").forEach(v=>{
+      if(v._wc && !v.hasAttribute("controls")){ try{ v.setAttribute("controls",""); }catch(e){} }
+      v._wc = false;
+    });
+    slider._fly = false;
     if(count) count.textContent = (i+1)+" / "+p.files.length;
     if(tagL) tagL.textContent = (i+1)+" / "+p.files.length;
     const dotsEl = document.getElementById("cbDots");
@@ -279,7 +292,17 @@ async function showPost(id){
     if(stripEl) stripEl.querySelectorAll(".cb-th2").forEach((b,k)=>{ b.style.border = k===i ? "2px solid #fff" : "2px solid rgba(255,255,255,.25)"; });
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
-  slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
+  slider.addEventListener("scroll", ()=>{
+    // flight: strip native controls while gliding — nothing native stays on
+    // screen that Chrome could paint at a straddle position and strand.
+    if(!slider._fly){
+      slider._fly = true;
+      slider.querySelectorAll("video").forEach(v=>{
+        if(v.hasAttribute("controls")){ v._wc = true; v.removeAttribute("controls"); }
+      });
+    }
+    clearTimeout(slider._t); slider._t = setTimeout(update,120);
+  }, {passive:true});
   // pause everything the moment a swipe starts: fewer moving compositor layers
   // while the slider moves (Android paints stale overlay slices otherwise).
   slider.addEventListener("touchstart", ()=>{ slider.querySelectorAll("video").forEach(v=>{ try{ if(!v.paused) v.pause(); }catch(e){} }); }, {passive:true});
@@ -293,7 +316,7 @@ async function showPost(id){
     const sr = slider.getBoundingClientRect();
     const rows = [...slider.querySelectorAll("video")].map((v,k)=>{
       const r = v.getBoundingClientRect();
-      return "v"+(k+1)+":ready="+v.readyState+" t="+Math.round(v.currentTime||0)+"s "+(v.videoWidth||"?")+"x"+(v.videoHeight||"?")+" show="+v.clientWidth+"x"+v.clientHeight+" @("+Math.round(r.left)+","+Math.round(r.top)+")";
+      return "v"+(k+1)+":ready="+v.readyState+" c="+(v.hasAttribute("controls")?1:0)+" t="+Math.round(v.currentTime||0)+"s "+(v.videoWidth||"?")+"x"+(v.videoHeight||"?")+" show="+v.clientWidth+"x"+v.clientHeight+" @("+Math.round(r.left)+","+Math.round(r.top)+")";
     }).join("<br>");
     // hit-test: which element actually paints the left-edge strip where the
     // white bar appears? (proves page element vs outside-the-page system UI)
@@ -328,15 +351,19 @@ async function showPost(id){
   if(dotsEl0) dotsEl0.querySelectorAll(".cb-dot").forEach(d=>{ d.onclick = ()=>goTo(Number(d.getAttribute("data-i")||"0")); });
   const stripEl0 = document.getElementById("cbStrip");
   if(stripEl0) stripEl0.querySelectorAll(".cb-th2").forEach(b=>{ b.onclick = ()=>goTo(Number(b.getAttribute("data-i")||"0")); });
-  // cold-open race fix: keep each video invisible until its first frame can
-  // actually paint at final size (or 3s fallback). Otherwise Chrome may paint
-  // the native controls for a momentarily-narrow element and strand a stale
-  // white control slice at the slide's left edge on slow/mobile layout.
-  const reveal = (v)=>{ try{ v.style.visibility = "visible"; }catch(e){} };
-  slider.querySelectorAll("video").forEach(v=>{
-    v.addEventListener("canplay", ()=>reveal(v), { once:true });
-    v.addEventListener("playing", ()=>reveal(v), { once:true });
-    setTimeout(()=>reveal(v), 3000);
+  // tap-to-play: the custom overlay owns the unstarted UI. First tap adds
+  // native controls + plays (geometry is settled — no swipe in flight on a
+  // tap — so Chrome paints its UI at the correct position from the start).
+  slider.querySelectorAll(".cb-play").forEach(btn=>{
+    btn.onclick = ()=>{
+      const slide = btn.parentElement;
+      const v = slide ? slide.querySelector("video") : null;
+      if(!v) return;
+      try{ v.setAttribute("controls",""); }catch(e){}
+      v._wc = false;
+      btn.remove();
+      try{ const pr = v.play(); if(pr && pr.catch) pr.catch(()=>{}); }catch(e){}
+    };
   });
   // deterministic start (beats refresh scroll-restore landing between slides)
   // + re-settle after video metadata arrives (intrinsic size can shift layout).
