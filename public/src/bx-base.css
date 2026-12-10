@@ -281,8 +281,8 @@ h2 small{color:var(--mut);margin-left:6px;font-size:13px;font-weight:600}
 /* Club post player: fullscreen-like, whole frame always visible, never cropped */
 .cb-slider{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;background:#000;border-radius:8px;border:1px solid var(--line)}
 .cb-slider::-webkit-scrollbar{display:none}
-.cb-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:180px}
-.cb-slide video,.cb-slide img{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;background:#000;margin:0 auto}
+.cb-slide{flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:180px}
+.cb-slide video,.cb-slide img{width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;max-height:70vh;object-fit:contain;display:block;background:#000;margin:0 auto}
 .cb-count{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;flex-wrap:wrap}
 .cb-dot{transition:background .15s ease,transform .15s ease}
 .cb-dot:active{transform:scale(1.25)}

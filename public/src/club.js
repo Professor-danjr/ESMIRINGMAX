@@ -218,8 +218,8 @@ async function showPost(id){
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     return isVideo(f.type)
-      ? '<div class="cb-slide"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload"></video></div>'
-      : '<div class="cb-slide"><img src="'+esc(url)+'" alt="" draggable="false"></div>';
+      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></video></div>'
+      : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
   }).join("");
   const dots = multi ? p.files.map((f,i)=>'<button class="cb-dot" data-i="'+i+'" aria-label="file '+(i+1)+'" style="width:10px;height:10px;border-radius:20px;border:0;cursor:pointer;background:'+(i===0?"#fff":"rgba(255,255,255,.35)")+'"></button>').join("") : "";
   const strip = multi ? p.files.map((f,i)=>{
@@ -262,7 +262,13 @@ async function showPost(id){
     return Math.min(p.files.length-1, Math.max(0, Math.round(slider.scrollLeft/w)));
   };
   const update = ()=>{
-    const i = curIdx();
+    const w = slider.clientWidth||1;
+    const raw = slider.scrollLeft;
+    const i = Math.min(p.files.length-1, Math.max(0, Math.round(raw/w)));
+    // snap-correct: if we settled between slides (fling shortfall, refresh
+    // restore, subpixel drift), ease to the exact snap point so no neighbour
+    // sliver (play button slice) ever peeks at the edge.
+    if(Math.abs(raw - i*w) > 8){ try{ slider.scrollTo({ left: i*w, behavior:"smooth" }); }catch(e){ slider.scrollLeft = i*w; } }
     if(count) count.textContent = (i+1)+" / "+p.files.length;
     if(tagL) tagL.textContent = (i+1)+" / "+p.files.length;
     const dotsEl = document.getElementById("cbDots");
@@ -279,6 +285,11 @@ async function showPost(id){
   if(dotsEl0) dotsEl0.querySelectorAll(".cb-dot").forEach(d=>{ d.onclick = ()=>goTo(Number(d.getAttribute("data-i")||"0")); });
   const stripEl0 = document.getElementById("cbStrip");
   if(stripEl0) stripEl0.querySelectorAll(".cb-th2").forEach(b=>{ b.onclick = ()=>goTo(Number(b.getAttribute("data-i")||"0")); });
+  // deterministic start (beats refresh scroll-restore landing between slides)
+  // + re-settle after video metadata arrives (intrinsic size can shift layout).
+  try{ slider.scrollLeft = 0; }catch(e){}
+  slider.querySelectorAll("video").forEach(v=>{ v.addEventListener("loadedmetadata", ()=>update()); });
+  update();
   // view-only: block long-press / right-click save menu on uploads
   slider.addEventListener("contextmenu",(e)=>{ e.preventDefault(); });
   // any rotation left by older builds is cleared so the true frame always shows
