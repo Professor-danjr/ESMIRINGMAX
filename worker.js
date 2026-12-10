@@ -40,12 +40,29 @@ export default {
       const want = (env && env.CLUB_OWNER_TOKEN) || "";
       if(!want || String((body&&body.token)||"") !== want) return deny("wrong owner code", 401);
       if(body && body.action === "check") return done({});
+      const scope = (body && body.scope === "aim") ? "aim" : "club";
       const id = String((body&&body.id)||"");
       if(!/^[A-Za-z0-9]{1,64}$/.test(id)) return deny("bad id", 400);
       const SURL = String((env&&env.SUPABASE_URL)||"").replace(/\/+$/,"");
       const SKEY = String((env&&env.SUPABASE_SERVICE_KEY)||"");
       if(!SURL || !SKEY) return deny("server not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY)", 500);
       const sh = { "apikey": SKEY, "Authorization": "Bearer "+SKEY, "Content-Type": "application/json" };
+      const prefPub = SURL+"/storage/v1/object/public/club-media/";
+      if(scope === "aim"){
+        try{
+          const gr = await fetch(SURL+"/rest/v1/aim_vids?select=url&id=eq."+encodeURIComponent(id), { headers: sh });
+          if(!gr.ok) return deny("lookup failed ("+gr.status+")", 502);
+          const rows = await gr.json();
+          if(!rows || !rows[0] || !rows[0].url) return deny("video not found", 404);
+          const u = String(rows[0].url||"");
+          if(u.startsWith(prefPub)){
+            await fetch(SURL+"/storage/v1/object/club-media", { method:"DELETE", headers: sh, body: JSON.stringify({ prefixes: [u.slice(prefPub.length)] }) });
+          }
+          const dr = await fetch(SURL+"/rest/v1/aim_vids?id=eq."+encodeURIComponent(id), { method:"DELETE", headers: sh });
+          if(!dr.ok) return deny("row delete failed ("+dr.status+")", 502);
+          return done({ files: 1 });
+        }catch(e){ return deny("delete failed", 502); }
+      }
       try{
         const gr = await fetch(SURL+"/rest/v1/club_posts?select=media&id=eq."+encodeURIComponent(id), { headers: sh });
         if(!gr.ok) return deny("post lookup failed ("+gr.status+")", 502);

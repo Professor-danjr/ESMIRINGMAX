@@ -2,8 +2,9 @@
 -- 1) Create a project at https://supabase.com, open SQL Editor, paste this whole file, Run.
 -- 2) Copy Project URL + anon public key into src/stack-config.js (SUPABASE_URL / SUPABASE_ANON_KEY).
 -- 3) Re-deploy. Uploads then go to the shared board instead of staying on one device.
--- Free-tier note: ~1GB storage total. Big videos eat that fast — consider lowering the
--- 150MB cap in club.js or upgrading if the board gets busy.
+-- Free-tier note: ~1GB storage total. A single 999MB video nearly fills it —
+-- uploading two will fail on quota, so upgrade the project if the board gets busy.
+-- 999MB cap in club.js (CB_MAXVID) + AI Movie upload must match the limit below.
 
 -- posts table
 create table if not exists public.club_posts (
@@ -37,9 +38,11 @@ create policy "club media anon upload" on storage.objects
   for insert with check (bucket_id = 'club-media');
 
 -- IMPORTANT: new buckets default to a SMALL per-file size limit, which rejects
--- phone videos with HTTP 400. Raise it to match the app's 150MB video cap
+-- phone videos with HTTP 400. Raise it to match the app's 999MB video cap
 -- (or set it in Dashboard > Storage > club-media > Settings > file size limit).
-update storage.buckets set file_size_limit = 157286400 where id = 'club-media';
+-- Re-run this line after pulling this update — the old 150MB limit stays live
+-- in Supabase until you do.
+update storage.buckets set file_size_limit = 1047527424 where id = 'club-media';
 
 -- Owner-only delete (shared board): NO SQL needed — deletes run through the
 -- Worker endpoint POST /club-delete (see worker.js), which uses the
@@ -76,3 +79,22 @@ create policy "visits anon insert" on public.club_visits
 drop policy if exists "visits public read" on public.club_visits;
 create policy "visits public read" on public.club_visits
   for select using (true);
+
+-- AI Movie 18+ TikTok feed (Supabase-hosted, owner-uploaded, zero third-party embeds)
+-- RUN THIS in SQL Editor, then upload videos in-app: AI Movie 18+ > + Upload (owner code).
+create table if not exists public.aim_vids (
+  id text primary key,
+  title text not null default 'Untitled',
+  url text not null,
+  created_at timestamptz not null default now()
+);
+alter table public.aim_vids enable row level security;
+drop policy if exists "aim public read" on public.aim_vids;
+create policy "aim public read" on public.aim_vids
+  for select using (true);
+drop policy if exists "aim anon insert" on public.aim_vids;
+create policy "aim anon insert" on public.aim_vids
+  for insert with check (true);
+-- storage: reuse the club-media bucket (its anon-upload policy is bucket-wide,
+-- no path restriction) — AIM files live under the aim/ prefix. No new bucket.
+-- Owner delete: POST /club-delete {token, scope:"aim", id} (worker.js).

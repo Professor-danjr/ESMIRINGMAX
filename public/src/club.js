@@ -116,6 +116,9 @@ async function postDel(id){
   }catch(e){}
 }
 function isVideo(t){ return /^video\//i.test(t||""); }
+// Per-video upload cap (999MB). The Supabase club-media bucket file_size_limit
+// in supabase-schema.sql must match, or big uploads fail with HTTP 400.
+var CB_MAXVID = 999*1024*1024;
 function fileToRecord(buf, name, type){
   return { name: String(name||"file").slice(0,80), type: type||"", size: buf.byteLength||0, buf: buf };
 }
@@ -148,7 +151,7 @@ async function processFile(file){
     return fileToRecord(buf, file.name, "image/jpeg");
   }
   if(/^video\//.test(t)){
-    if(file.size > 150*1024*1024) throw new Error("Video too big (max 150MB): "+file.name);
+    if(file.size > CB_MAXVID) throw new Error("Video too big (max 999MB): "+file.name);
     const buf = await file.arrayBuffer();
     return fileToRecord(buf, file.name, t);
   }
@@ -425,7 +428,7 @@ function showUpload(){
     '<section class="cb-form">'+
     '<label class="cb-lbl" for="cbTitle">Title</label>'+
     '<input class="cb-input" id="cbTitle" type="text" maxlength="80" placeholder="e.g. Friday night dump" autocomplete="off">'+
-    '<label class="cb-lbl" for="cbFiles">Photos / videos (multiple OK, video max 150MB each)</label>'+
+    '<label class="cb-lbl" for="cbFiles">Photos / videos (multiple OK, video max 999MB each)</label>'+
     '<input class="cb-input" id="cbFiles" type="file" accept="image/*,video/*" multiple>'+
     '<div class="cb-prev" id="cbPrev"></div>'+
     '<div class="bx-note" id="cbMsg" hidden></div>'+
@@ -456,21 +459,29 @@ function showUpload(){
     try{
       paint(0, 0, "Preparing photos & videos\u2026");
       const recs = [];
+      let firstErr = null;
       for(let i=0;i<files.length;i++){
         if(cancelled.no) throw new Error("cancelled");
-        try{ recs.push(await processFile(files[i])); }
-        catch(e){ /* skip bad file, keep going */ }
+        try{
+          const f = files[i];
+          // shared board: upload the File itself (no arrayBuffer copy — a 999MB
+          // copy would OOM phones); local mode still goes through processFile.
+          if(sb && /^video\//i.test(f.type||"")){
+            if(f.size > CB_MAXVID) throw new Error("Video too big (max 999MB): "+f.name);
+            recs.push({ name: String(f.name||"file").slice(0,80), type: f.type||"", size: f.size||0, file: f });
+          } else recs.push(await processFile(f));
+        }
+        catch(e){ if(!firstErr) firstErr = e; /* skip bad file, keep going */ }
         paint(0, (i+1)/total*0.2, "Preparing "+(i+1)+"/"+total+"\u2026");
       }
-      if(!recs.length) throw new Error("Nothing usable was selected.");
+      if(!recs.length) throw firstErr || new Error("Nothing usable was selected.");
       const title = (document.getElementById("cbTitle").value||"").trim().slice(0,80) || "Untitled";
       const id = "p"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
-      const sb = sbCfg();
       if(sb){
         const media = [];
         for(let i=0;i<recs.length;i++){
           if(cancelled.no) throw new Error("cancelled");
-          const blob = new Blob([recs[i].buf], { type: recs[i].type });
+          const blob = recs[i].file ? recs[i].file : new Blob([recs[i].buf], { type: recs[i].type });
           paint(i, 0.2, "Uploading file "+(i+1)+"/"+recs.length+"\u2026");
           const url = await sbUploadXHR(sb, id, i, blob, recs[i].name, recs[i].type,
             frac=>paint(i, 0.2+frac*0.8, "Uploading file "+(i+1)+"/"+recs.length+" \u2022 "+Math.round(frac*100)+"%"), cancelled);
