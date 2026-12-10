@@ -61,6 +61,29 @@ async function sbInsert(cfg, post){
       media: post.files.map(f=>({ name:f.name, type:f.type, size:f.size, url:f.url })) }) });
   if(!r.ok) throw new Error("Post save failed ("+r.status+"). Did you run supabase-schema.sql?");
 }
+// ---------- owner-only delete (shared board) ----------
+// The owner code lives on YOUR device only (localStorage). Anyone else never
+// sees a Delete button, and the Worker endpoint rejects wrong codes — no code
+// or key in this file can delete, only the Worker secret can.
+function ownerTok(){ try{ return localStorage.getItem("esm_club_owner")||""; }catch(e){ return ""; } }
+function ownerMode(){ return !!ownerTok(); }
+function ownerSave(t){ try{ localStorage.setItem("esm_club_owner", t); }catch(e){} }
+function ownerClear(){ try{ localStorage.removeItem("esm_club_owner"); }catch(e){} }
+async function ownerCheck(token){
+  const r = await fetch("/club-delete", { method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ token: token||"", action:"check" }) });
+  if(r.status === 401) throw new Error("Wrong owner code.");
+  if(!r.ok) throw new Error("Server not ready ("+r.status+"). Push the latest ZIP first, then retry.");
+  return true;
+}
+async function sbDeleteShared(cfg, id, token){
+  const r = await fetch("/club-delete", { method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ token: token||"", id: id }) });
+  let j = null; try{ j = await r.json(); }catch(e){}
+  if(r.status === 401) throw new Error("Wrong owner code.");
+  if(!r.ok || !j || !j.ok) throw new Error((j&&j.error)||("Delete failed ("+r.status+")"));
+  return j;
+}
 // unified file src: remote url or local buffer
 function fileUrl(f){
   if(f.url) return f.url;
@@ -139,7 +162,8 @@ async function showHome(){
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><span>PinayClub18+</span></nav>'+
     '<div class="cb-head"><div><h2>PinayClub18+</h2><p class="mut">Manual uploads \u2022 '+esc(modeLabel())+'</p></div>'+
-    '<a class="sn-watch" href="#/club/upload">+ Upload</a></div>'+
+    '<div style="display:flex;gap:8px;align-items:center"><a class="pill-btn" href="#/club/owner">owner</a>'+
+    '<a class="sn-watch" href="#/club/upload">+ Upload</a></div></div>'+
     '<div id="cbGrid"><div class="bx-load"><div class="bx-spin"></div><p>Loading uploads\u2026</p></div></div>';
   activateAds();
   const grid = viewEl().querySelector("#cbGrid");
@@ -203,7 +227,7 @@ async function showPost(id){
     '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+(sb?" \u2022 shared":"")+'</p>'+
     '<div class="bx-mbar"><div class="bx-mbar-l"></div><div class="bx-mbar-r">'+
     '<a class="pill-btn" href="#/club/upload">+ Upload</a>'+
-    (sb?"":'<button class="pill-btn" id="cbDel">Delete</button>')+
+    (sb ? (ownerMode()?'<button class="pill-btn" id="cbDel">Delete</button>':"") : '<button class="pill-btn" id="cbDel">Delete</button>')+
     '</div></div></section>';
   const slider = document.getElementById("cbSlider");
   const count = document.getElementById("cbCount");
@@ -222,8 +246,46 @@ async function showPost(id){
   }catch(e){}
   const delBtn = document.getElementById("cbDel");
   if(delBtn) delBtn.onclick = ()=>{
+    if(sb){
+      // shared post: owner only (Worker checks the code, then wipes files + row)
+      if(!window.confirm("Delete this post for EVERYONE? This cannot be undone.")) return;
+      delBtn.disabled = true;
+      sbDeleteShared(sb, p.id, ownerTok()).then(()=>{ location.hash = "#/club/"; })
+        .catch(e=>{ delBtn.disabled = false; window.alert((e&&e.message)||"Delete failed."); });
+      return;
+    }
     if(!window.confirm("Delete this post from this device?")) return;
     postDel(p.id).then(()=>{ location.hash = "#/club/"; });
+  };
+}
+
+// ---------- owner page (enter code once, stored on this device only) ----------
+function showOwner(){
+  viewEl().innerHTML = adsTop()+cinemaBar()+
+    '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Owner</span></nav>'+
+    '<section class="bx-whead"><h1>Owner</h1><p class="mut">Only the owner can delete shared posts. The code stays on this device — it is never uploaded.</p></section>'+
+    '<section class="cb-form">'+
+    (ownerMode()
+      ? '<div class="bx-note" id="cbOwnerMsg"><p>Owner mode is ON on this device. You will see Delete on shared posts.</p></div>'+
+        '<button class="sn-watch" id="cbOwnerOut" style="border:0;cursor:pointer;display:block;width:100%">Log out (this device)</button>'
+      : '<label class="cb-lbl" for="cbOwnerIn">Owner code</label>'+
+        '<input class="cb-input" id="cbOwnerIn" type="password" autocomplete="off" placeholder="paste owner code">'+
+        '<div class="bx-note" id="cbOwnerMsg" hidden></div>'+
+        '<button class="sn-watch" id="cbOwnerGo" style="border:0;cursor:pointer;display:block;width:100%">Unlock delete</button>')+
+    '</section>';
+  activateAds();
+  const out = document.getElementById("cbOwnerOut");
+  if(out) out.onclick = ()=>{ ownerClear(); route("/club/owner"); };
+  const go = document.getElementById("cbOwnerGo");
+  if(go) go.onclick = async ()=>{
+    const inp = document.getElementById("cbOwnerIn"); const msg = document.getElementById("cbOwnerMsg");
+    const t = ((inp&&inp.value)||"").trim();
+    if(!t){ msg.hidden = false; msg.innerHTML = '<p class="bx-warn">Type the owner code first.</p>'; return; }
+    go.disabled = true;
+    try{
+      await ownerCheck(t);
+      ownerSave(t); route("/club/owner");
+    }catch(e){ msg.hidden = false; msg.innerHTML = '<p class="bx-warn">'+esc((e&&e.message)||"Check failed.")+'</p>'; go.disabled = false; }
   };
 }
 
@@ -393,7 +455,7 @@ function gateEntry(){
 
 // ---------- router entry ----------
 function needGate(path){
-  return path==="/club"||path==="/club/"||path==="/club/upload"||path.indexOf("/club/post/")===0;
+  return path==="/club"||path==="/club/"||path==="/club/upload"||path==="/club/owner"||path.indexOf("/club/post/")===0;
 }
 function hashPath(){
   const h = location.hash||"#/";
@@ -404,6 +466,7 @@ function route(path){
   if(needGate(path||hashPath()) && !ageOk()){ ageGate(); return true; }
   if(path==="/club"||path==="/club/") return showHome(), true;
   if(path==="/club/upload") return showUpload(), true;
+  if(path==="/club/owner") return showOwner(), true;
   const m = (path||"").match(/^\/club\/post\/([A-Za-z0-9]+)$/);
   if(m) return showPost(m[1]), true;
   return showHome(), true;

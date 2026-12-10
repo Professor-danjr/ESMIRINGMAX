@@ -30,6 +30,39 @@ export default {
         return new Response("proxy fail", { status: 502 });
       }
     }
+    // Owner-only PinayClub18+ delete: POST /club-delete {token,id} or {token,action:"check"}.
+    // Secrets (never in source): CLUB_OWNER_TOKEN + SUPABASE_SERVICE_KEY (+ SUPABASE_URL) as Worker env vars.
+    if (url.pathname === "/club-delete" && request.method === "POST") {
+      const deny = (msg, status) => new Response(JSON.stringify({ ok:false, error: msg }), { status: status||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      const done = (obj) => new Response(JSON.stringify(Object.assign({ ok:true }, obj||{})), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      let body = null;
+      try{ body = await request.json(); }catch(e){ return deny("bad request", 400); }
+      const want = (env && env.CLUB_OWNER_TOKEN) || "";
+      if(!want || String((body&&body.token)||"") !== want) return deny("wrong owner code", 401);
+      if(body && body.action === "check") return done({});
+      const id = String((body&&body.id)||"");
+      if(!/^[A-Za-z0-9]{1,64}$/.test(id)) return deny("bad id", 400);
+      const SURL = String((env&&env.SUPABASE_URL)||"").replace(/\/+$/,"");
+      const SKEY = String((env&&env.SUPABASE_SERVICE_KEY)||"");
+      if(!SURL || !SKEY) return deny("server not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY)", 500);
+      const sh = { "apikey": SKEY, "Authorization": "Bearer "+SKEY, "Content-Type": "application/json" };
+      try{
+        const gr = await fetch(SURL+"/rest/v1/club_posts?select=media&id=eq."+encodeURIComponent(id), { headers: sh });
+        if(!gr.ok) return deny("post lookup failed ("+gr.status+")", 502);
+        const rows = await gr.json();
+        if(!rows || !rows[0]) return deny("post not found", 404);
+        let media = rows[0].media || [];
+        try{ if(!Array.isArray(media)) media = JSON.parse(media); }catch(e){ media = []; }
+        const pref = SURL+"/storage/v1/object/public/club-media/";
+        const prefixes = (Array.isArray(media)?media:[]).map(m=>String((m&&m.url)||"")).filter(u=>u.startsWith(pref)).map(u=>u.slice(pref.length)).filter(Boolean).slice(0,20);
+        if(prefixes.length){
+          await fetch(SURL+"/storage/v1/object/club-media", { method:"DELETE", headers: sh, body: JSON.stringify({ prefixes: prefixes }) });
+        }
+        const dr = await fetch(SURL+"/rest/v1/club_posts?id=eq."+encodeURIComponent(id), { method:"DELETE", headers: sh });
+        if(!dr.ok) return deny("row delete failed ("+dr.status+")", 502);
+        return done({ files: prefixes.length });
+      }catch(e){ return deny("delete failed", 502); }
+    }
     try {
       const resp = await env.ASSETS.fetch(request);
       const ct = resp.headers.get("content-type") || "";

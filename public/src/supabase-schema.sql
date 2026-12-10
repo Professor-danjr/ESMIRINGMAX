@@ -41,6 +41,17 @@ create policy "club media anon upload" on storage.objects
 -- (or set it in Dashboard > Storage > club-media > Settings > file size limit).
 update storage.buckets set file_size_limit = 157286400 where id = 'club-media';
 
+-- Owner-only delete (shared board): NO SQL needed — deletes run through the
+-- Worker endpoint POST /club-delete (see worker.js), which uses the
+-- SUPABASE_SERVICE_KEY and checks CLUB_OWNER_TOKEN. Both are Worker env
+-- secrets (Cloudflare Dashboard > Workers > esmiringmax > Settings > Variables),
+-- never in the source. Anon users have NO delete policy, so nobody can wipe
+-- posts from the browser console — only the Worker secret can.
+-- Setup: add 3 variables — SUPABASE_URL (text, same Project URL as the app),
+-- SUPABASE_SERVICE_KEY (secret, Supabase Dashboard > Project Settings > API >
+-- service_role key), CLUB_OWNER_TOKEN (secret, invent any long random string).
+-- Then on your phone open #/club/owner once and type the token to unlock Delete.
+
 -- visitor log (owner-only reads: NO select policy, so anon can INSERT a visit
 -- row but never list them; read them in Dashboard > Table Editor > club_visits)create table if not exists public.club_visits (
   id bigserial primary key,
