@@ -233,7 +233,7 @@ async function showPost(id){
     '<section class="mplay">'+
     (multi ? '<div id="cbMulti" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#e11d48;color:#fff;font-size:12px;font-weight:800;letter-spacing:.4px;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-align:center">'+p.files.length+' FILES IN THIS POST \u2022 SWIPE \u2039 \u203a OR TAP A NUMBER</div>' : "")+
     '<div style="position:relative;overflow:hidden">'+
-    '<div class="cb-slider" id="cbSlider" style="transform:translateZ(0)">'+slides+'</div>'+
+    '<div class="cb-slider" id="cbSlider" style="transform:translateZ(0);clip-path:inset(0 round 8px);isolation:isolate">'+slides+'</div>'+
     (multi ? '<div id="cbTagL" style="position:absolute;top:8px;left:8px;z-index:3;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">1 / '+p.files.length+'</div>'+
     '<div style="position:absolute;top:8px;right:8px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">'+p.files.length+' FILES</div>' : "")+
     '</div>'+
@@ -290,11 +290,22 @@ async function showPost(id){
     let d = document.getElementById("cbDiag");
     if(d){ d.remove(); return; }
     const w = slider.clientWidth||1;
-    const rows = [...slider.querySelectorAll("video")].map((v,k)=>"v"+(k+1)+":ready="+v.readyState+" t="+Math.round(v.currentTime||0)+"s "+(v.videoWidth||"?")+"x"+(v.videoHeight||"?")+" show="+v.clientWidth+"x"+v.clientHeight).join("<br>");
+    const sr = slider.getBoundingClientRect();
+    const rows = [...slider.querySelectorAll("video")].map((v,k)=>{
+      const r = v.getBoundingClientRect();
+      return "v"+(k+1)+":ready="+v.readyState+" t="+Math.round(v.currentTime||0)+"s "+(v.videoWidth||"?")+"x"+(v.videoHeight||"?")+" show="+v.clientWidth+"x"+v.clientHeight+" @("+Math.round(r.left)+","+Math.round(r.top)+")";
+    }).join("<br>");
+    // hit-test: which element actually paints the left-edge strip where the
+    // white bar appears? (proves page element vs outside-the-page system UI)
+    const midY = sr.top + Math.min(Math.max(sr.height - 10, 0), 200);
+    const hits = [4,12,24,48].map(x=>{
+      const el = document.elementFromPoint(x, midY);
+      return x+"px:"+(el ? (el.tagName+"."+String(el.className).split(" ").slice(0,2).join(".")).slice(0,44) : "none");
+    }).join(" ");
     d = document.createElement("div");
     d.id = "cbDiag";
-    d.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:rgba(0,0,0,.92);color:#0f0;font:11px/1.6 monospace;padding:10px;border:1px solid #0f0;border-radius:8px;white-space:pre-wrap";
-    d.innerHTML = "build="+(window.ESM_BUILD||"?")+" idx="+curIdx()+" scroll="+Math.round(slider.scrollLeft*10)/10+"/"+slider.clientWidth+" innerW="+window.innerWidth+" docOver="+(document.documentElement.scrollWidth-document.documentElement.clientWidth)+"<br>"+rows+"<br>(tap counter 5x to close)";
+    d.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:rgba(0,0,0,.92);color:#0f0;font:11px/1.6 monospace;padding:10px;border:1px solid #0f0;border-radius:8px;white-space:pre-wrap;max-height:46vh;overflow:auto";
+    d.innerHTML = "build="+(window.ESM_BUILD||"?")+" idx="+curIdx()+" scroll="+Math.round(slider.scrollLeft*10)/10+"/"+slider.clientWidth+" innerW="+window.innerWidth+" docOver="+(document.documentElement.scrollWidth-document.documentElement.clientWidth)+"<br>slider@("+Math.round(sr.left)+","+Math.round(sr.top)+") "+Math.round(sr.width)+"x"+Math.round(sr.height)+"<br>"+rows+"<br>hit@"+Math.round(midY)+":"+hits+"<br>(tap counter 5x to close)";
     document.body.appendChild(d);
   };
   if(count || tagL){
