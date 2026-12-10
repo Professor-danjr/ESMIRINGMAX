@@ -232,8 +232,12 @@ function renderMainDoc(doc,path){
 }
 
 // ---------- Entry gate (choose-your-cinema cards on fresh open) ----------
+function gateView(){ try{ return localStorage.getItem("esm_gate_view") || "grid"; }catch(e){ return "grid"; } }
+function gateViewSet(v){ try{ localStorage.setItem("esm_gate_view", v); }catch(e){} }
+function gateAgeDelegate(root){ if(!root || root.dataset.ageBound) return; root.dataset.ageBound = "1"; root.addEventListener("click", e => { const a = e.target && e.target.closest ? e.target.closest('a[href="#/club/"]') : null; if(a && window.ESM_Club && window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); return; } const k = e.target && e.target.closest ? e.target.closest('a[href="#/mnp/"]') : null; if(k && window.ESM_MNP && window.ESM_MNP.gateEntry){ e.preventDefault(); window.ESM_MNP.gateEntry(); } }); }
 function renderGate(){
   destroyHls(); window.scrollTo({top:0}); setNav("/");
+  const gv = gateView();
   const sineUrl=(((window.ESM_STACK||{}).SINE_URL)||"").trim();
   let sineCard="";
   if(sineUrl){
@@ -242,7 +246,7 @@ function renderGate(){
     sineCard='<a class="esm-gate-card" href="'+esc(href)+'"'+ext+'><img src="src/images/sinecenter.jpg" alt="SineCenter"><span>SINECENTER</span><small>Tap to enter &rsaquo;</small></a>';
   }
   viewEl().innerHTML=(window.ESM_Ads?ESM_Ads.slot("top"):"")+
-    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p><p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p><p class="esm-online" hidden><span class="esm-dot"></span><b data-online-count>connecting&#8230;</b></p></div><div class="esm-gate-cards" id="esmGateCards">'+
+    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p>'+(gv==="slider"?'<p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p>':"")+'<p class="esm-online" hidden><span class="esm-dot"></span><b data-online-count>connecting&#8230;</b></p></div><div class="esm-viewsw" role="tablist" aria-label="Card style"><button type="button" data-gv="grid">Grid</button><button type="button" data-gv="slider">Slider</button></div>'+(gv==="grid"?'<div class="esm-gate-grid" id="esmGateCards">':'<div class="esm-gate-cards" id="esmGateCards">')+''+
     '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
     sineCard+
     '<a class="esm-gate-card" href="#/movy/"><img src="src/images/movy.jpg" alt="Movy"><span>MOVY</span><small>Tap to enter &rsaquo;</small></a>'+
@@ -251,10 +255,12 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/b7/"><img src="src/images/b7.jpg" alt="BluRay7"><span>BLURAY7</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card esm-gate-mnp" id="esmGateMnp" href="#/mnp/"><img src="'+(window.ESM_MNP?window.ESM_MNP.art:"")+'" alt="MoviesNiPipay"><div class="np-cardlogo"><img src="'+(window.ESM_MNP?window.ESM_MNP.logo:"")+'" alt="MoviesNiPipay logo"></div><span>MOVIESNIPIPAY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" id="esmGateClub" href="#/club/"><img src="src/images/club.jpg" alt="PinayClub18+"><span>PINAYCLUB18+</span><small>Tap to enter &rsaquo;</small></a>'+
-    '</div><div class="esm-gate-dots" id="esmGateDots"></div><p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
+    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
-  gateCoverflow();
-  // PinayClub18+ age gate is handled by delegated clicks inside gateCoverflow (covers loop clones)
+  try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
+  gateAgeDelegate(document.querySelector(".esm-gate"));
+  if(gv !== "grid") gateCoverflow();
+  // 18+ gates (club/mnp) are delegated on the gate root above (covers grid + all slider clones)
 }
 
 // ---------- Gate coverflow slider: center card magnified + warped ----------
@@ -332,18 +338,7 @@ function gateCoverflow(){
   track.addEventListener("scrollend",normalize);
   window.addEventListener("resize",()=>{ fitPad(); onScroll(); });
   dots.forEach((b,i)=>{ b.onclick=()=>{ const t=cards[NC>1?NC+i:i]; if(t) t.scrollIntoView({behavior:"smooth",inline:"center",block:"nearest"}); }; });
-  // PinayClub18+ card always asks "Are you 18?" on every tap (delegated: covers loop clones)
-  track.addEventListener("click",e=>{
-    const a=e.target&&e.target.closest?e.target.closest('a[href="#/club/"]'):null;
-    if(!a) return;
-    if(window.ESM_Club&&window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); }
-  });
-  // MoviesNiPipay card: same 18+ gate on every tap (delegated: covers loop clones)
-  track.addEventListener("click",e=>{
-    const k=e.target&&e.target.closest?e.target.closest('a[href="#/mnp/"]'):null;
-    if(!k) return;
-    if(window.ESM_MNP&&window.ESM_MNP.gateEntry){ e.preventDefault(); window.ESM_MNP.gateEntry(); }
-  });
+  // 18+ gates (club/mnp) are delegated on the gate root in renderGate (covers grid + all loop clones)
   // drag-to-scroll (desktop mouse)
   let down=false,sx=0,sl=0,moved=0;
   track.addEventListener("pointerdown",e=>{ down=true;moved=0;sx=e.clientX;sl=track.scrollLeft;track.classList.add("drag"); });
