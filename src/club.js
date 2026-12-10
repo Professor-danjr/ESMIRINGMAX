@@ -218,8 +218,8 @@ async function showPost(id){
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     return isVideo(f.type)
-      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></video></div>'
-      : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
+      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto;transform:translateZ(0)"></video></div>'
+      : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto;transform:translateZ(0)"></div>';
   }).join("");
   const dots = multi ? p.files.map((f,i)=>'<button class="cb-dot" data-i="'+i+'" aria-label="file '+(i+1)+'" style="width:10px;height:10px;border-radius:20px;border:0;cursor:pointer;background:'+(i===0?"#fff":"rgba(255,255,255,.35)")+'"></button>').join("") : "";
   const strip = multi ? p.files.map((f,i)=>{
@@ -233,7 +233,7 @@ async function showPost(id){
     '<section class="mplay">'+
     (multi ? '<div id="cbMulti" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#e11d48;color:#fff;font-size:12px;font-weight:800;letter-spacing:.4px;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-align:center">'+p.files.length+' FILES IN THIS POST \u2022 SWIPE \u2039 \u203a OR TAP A NUMBER</div>' : "")+
     '<div style="position:relative;overflow:hidden">'+
-    '<div class="cb-slider" id="cbSlider">'+slides+'</div>'+
+    '<div class="cb-slider" id="cbSlider" style="transform:translateZ(0)">'+slides+'</div>'+
     (multi ? '<div id="cbTagL" style="position:absolute;top:8px;left:8px;z-index:3;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">1 / '+p.files.length+'</div>'+
     '<div style="position:absolute;top:8px;right:8px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">'+p.files.length+' FILES</div>' : "")+
     '</div>'+
@@ -280,6 +280,24 @@ async function showPost(id){
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
+  // pause everything the moment a swipe starts: fewer moving compositor layers
+  // while the slider moves (Android paints stale overlay slices otherwise).
+  slider.addEventListener("touchstart", ()=>{ slider.querySelectorAll("video").forEach(v=>{ try{ if(!v.paused) v.pause(); }catch(e){} }); }, {passive:true});
+  // hidden diagnostic: tap the "i / N" counter 5x fast → overlay with live
+  // player metrics (for glitch screenshots). Tap it again 5x to hide.
+  let tapN = 0, tapT = 0;
+  const diag = ()=>{
+    let d = document.getElementById("cbDiag");
+    if(d){ d.remove(); return; }
+    const w = slider.clientWidth||1;
+    const rows = [...slider.querySelectorAll("video")].map((v,k)=>"v"+(k+1)+":ready="+v.readyState+" t="+Math.round(v.currentTime||0)+"s "+(v.videoWidth||"?")+"x"+(v.videoHeight||"?")+" show="+v.clientWidth+"x"+v.clientHeight).join("<br>");
+    d = document.createElement("div");
+    d.id = "cbDiag";
+    d.style.cssText = "position:fixed;left:8px;right:8px;bottom:8px;z-index:999;background:rgba(0,0,0,.92);color:#0f0;font:11px/1.6 monospace;padding:10px;border:1px solid #0f0;border-radius:8px;white-space:pre-wrap";
+    d.innerHTML = "build="+(window.ESM_BUILD||"?")+" idx="+curIdx()+" scroll="+Math.round(slider.scrollLeft*10)/10+"/"+slider.clientWidth+" innerW="+window.innerWidth+" docOver="+(document.documentElement.scrollWidth-document.documentElement.clientWidth)+"<br>"+rows+"<br>(tap counter 5x to close)";
+    document.body.appendChild(d);
+  };
+  if(count) count.onclick = ()=>{ const n = Date.now(); tapN = (n-tapT < 800) ? tapN+1 : 1; tapT = n; if(tapN>=5){ tapN = 0; diag(); } };
   const prev = document.getElementById("cbPrev"), next = document.getElementById("cbNext");
   if(prev) prev.onclick = ()=>goTo(curIdx()-1);
   if(next) next.onclick = ()=>goTo(curIdx()+1);
@@ -294,10 +312,6 @@ async function showPost(id){
   update();
   // view-only: block long-press / right-click save menu on uploads
   slider.addEventListener("contextmenu",(e)=>{ e.preventDefault(); });
-  // any rotation left by older builds is cleared so the true frame always shows
-  try{
-    slider.querySelectorAll(".cb-slide video,.cb-slide img").forEach(m=>{ m.style.transform = ""; });
-  }catch(e){}
   const delBtn = document.getElementById("cbDel");
   if(delBtn) delBtn.onclick = ()=>{
     if(sb){
