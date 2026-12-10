@@ -218,8 +218,8 @@ async function showPost(id){
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     return isVideo(f.type)
-      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto;transform:translateZ(0)"></video></div>'
-      : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto;transform:translateZ(0)"></div>';
+      ? '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></video></div>'
+      : '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
   }).join("");
   const dots = multi ? p.files.map((f,i)=>'<button class="cb-dot" data-i="'+i+'" aria-label="file '+(i+1)+'" style="width:10px;height:10px;border-radius:20px;border:0;cursor:pointer;background:'+(i===0?"#fff":"rgba(255,255,255,.35)")+'"></button>').join("") : "";
   const strip = multi ? p.files.map((f,i)=>{
@@ -233,7 +233,7 @@ async function showPost(id){
     '<section class="mplay">'+
     (multi ? '<div id="cbMulti" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#e11d48;color:#fff;font-size:12px;font-weight:800;letter-spacing:.4px;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-align:center">'+p.files.length+' FILES IN THIS POST \u2022 SWIPE \u2039 \u203a OR TAP A NUMBER</div>' : "")+
     '<div style="position:relative;overflow:hidden">'+
-    '<div class="cb-slider" id="cbSlider" style="transform:translateZ(0);clip-path:inset(0 round 8px);isolation:isolate">'+slides+'</div>'+
+    '<div class="cb-slider" id="cbSlider" style="clip-path:inset(0 round 8px);isolation:isolate">'+slides+'</div>'+
     (multi ? '<div id="cbTagL" style="position:absolute;top:8px;left:8px;z-index:3;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">1 / '+p.files.length+'</div>'+
     '<div style="position:absolute;top:8px;right:8px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">'+p.files.length+' FILES</div>' : "")+
     '</div>'+
