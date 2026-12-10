@@ -284,6 +284,12 @@ h2 small{color:var(--mut);margin-left:6px;font-size:13px;font-weight:600}
 .cb-slide{flex:0 0 100%;scroll-snap-align:center;display:flex;align-items:center;justify-content:center;min-height:180px}
 .cb-slide video,.cb-slide img{width:100%;height:auto;max-height:70vh;object-fit:contain;display:block;background:#000;margin:0 auto}
 .cb-count{display:flex;align-items:center;justify-content:center;gap:8px;margin:8px 0 0;flex-wrap:wrap}
+.cb-dot{transition:background .15s ease,transform .15s ease}
+.cb-dot:active{transform:scale(1.25)}
+.cb-th2{transition:border-color .15s ease,transform .15s ease}
+.cb-th2:active{transform:scale(.94)}
+#cbPrev:active,#cbNext:active{transform:scale(.92)}
+.cb-nbadge{letter-spacing:.3px;white-space:nowrap}
 /* PinayClub18+ uploads are view-only: kill long-press/drag save callouts */
 .cb-slide video,.cb-slide img,.cb-grid .mp video,.cb-grid .mp img{-webkit-touch-callout:none!important;user-select:none;-webkit-user-select:none;-webkit-user-drag:none}
 /* Popup dialogs (age gate, credit, upload progress): kept here in the versioned

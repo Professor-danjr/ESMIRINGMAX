@@ -191,8 +191,8 @@ async function showHome(){
     if(!url) continue;
     const mediaStyle = "width:100%;height:100%;object-fit:cover;display:block;background:#000";
     const thumb = isVideo(f0.type)
-      ? '<span class="mp" style="aspect-ratio:1/1"><video src="'+esc(url)+'" muted playsinline preload="metadata" controlsList="nodownload" disablepictureinpicture style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span></span>'
-      : '<span class="mp" style="aspect-ratio:1/1"><img src="'+esc(url)+'" alt="" loading="lazy" draggable="false" style="'+mediaStyle+'"></span>';
+      ? '<span class="mp" style="aspect-ratio:1/1;position:relative;display:block;overflow:hidden"><video src="'+esc(url)+'" muted playsinline preload="metadata" controlsList="nodownload" disablepictureinpicture style="'+mediaStyle+'"></video><span class="b-yr">VIDEO</span>'+(p.files.length>1?'<span class="cb-nbadge" style="position:absolute;top:6px;right:6px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.5)">'+p.files.length+' FILES</span>':"")+'</span>'
+      : '<span class="mp" style="aspect-ratio:1/1;position:relative;display:block;overflow:hidden"><img src="'+esc(url)+'" alt="" loading="lazy" draggable="false" style="'+mediaStyle+'">'+(p.files.length>1?'<span class="cb-nbadge" style="position:absolute;top:6px;right:6px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.5)">'+p.files.length+' FILES</span>':"")+'</span>';
     const a = document.createElement("a");
     a.className = "mcard"; a.href = "#/club/post/"+encodeURIComponent(p.id);
     a.innerHTML = thumb+'<span class="mt">'+esc(p.title||"Untitled")+'</span><span class="mm">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 '+esc(fmtTs(p.createdAt))+'</span>';
@@ -214,15 +214,35 @@ async function showPost(id){
   catch(e){ viewEl().querySelector("#cbBody").innerHTML = '<div class="bx-err"><h2>Post not found</h2><p>'+esc((e&&e.message)||"Load failed.")+'</p></div>'; return; }
   const body = viewEl().querySelector("#cbBody");
   if(!p || !p.files || !p.files.length){ body.innerHTML = '<div class="bx-err"><h2>Post not found</h2><p>It may have been deleted.</p></div>'; return; }
+  const multi = p.files.length > 1;
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     return isVideo(f.type)
       ? '<div class="cb-slide"><video src="'+esc(url)+'" controls playsinline preload="metadata" controlsList="nodownload"></video></div>'
       : '<div class="cb-slide"><img src="'+esc(url)+'" alt="" draggable="false"></div>';
   }).join("");
+  const dots = multi ? p.files.map((f,i)=>'<button class="cb-dot" data-i="'+i+'" aria-label="file '+(i+1)+'" style="width:10px;height:10px;border-radius:20px;border:0;cursor:pointer;background:'+(i===0?"#fff":"rgba(255,255,255,.35)")+'"></button>').join("") : "";
+  const strip = multi ? p.files.map((f,i)=>{
+    const url = fileUrl(f);
+    const inner = isVideo(f.type)
+      ? '<span style="font-size:9px;font-weight:800;color:#fff">VID '+(i+1)+'</span>'
+      : '<img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:100%;object-fit:cover;display:block">';
+    return '<button class="cb-th2" data-i="'+i+'" aria-label="open file '+(i+1)+'" style="flex:0 0 52px;width:52px;height:52px;border-radius:8px;overflow:hidden;border:'+(i===0?"2px solid #fff":"2px solid rgba(255,255,255,.25)")+';background:#111;cursor:pointer;padding:0;display:flex;align-items:center;justify-content:center">'+inner+'</button>';
+  }).join("") : "";
   body.innerHTML =
-    '<section class="mplay"><div class="cb-slider" id="cbSlider">'+slides+'</div>'+
-    '<div class="cb-count"><span id="cbCount">1 / '+p.files.length+'</span><span class="mut">swipe \u2039 \u203a</span></div></section>'+
+    '<section class="mplay">'+
+    (multi ? '<div id="cbMulti" style="display:flex;align-items:center;justify-content:center;gap:8px;background:#e11d48;color:#fff;font-size:12px;font-weight:800;letter-spacing:.4px;padding:8px 10px;border-radius:8px;margin-bottom:8px;text-align:center">'+p.files.length+' FILES IN THIS POST \u2022 SWIPE \u2039 \u203a OR TAP A NUMBER</div>' : "")+
+    '<div style="position:relative">'+
+    '<div class="cb-slider" id="cbSlider">'+slides+'</div>'+
+    (multi ? '<div id="cbTagL" style="position:absolute;top:8px;left:8px;z-index:3;background:rgba(0,0,0,.72);color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">1 / '+p.files.length+'</div>'+
+    '<div style="position:absolute;top:8px;right:8px;z-index:3;background:#e11d48;color:#fff;font-size:11px;font-weight:800;padding:4px 9px;border-radius:20px">'+p.files.length+' FILES</div>' : "")+
+    '</div>'+
+    (multi
+      ? '<div class="cb-count" style="display:flex;align-items:center;justify-content:center;gap:10px;margin:8px 0 0"><button id="cbPrev" aria-label="previous" style="width:34px;height:34px;border-radius:20px;border:1px solid var(--line);background:var(--bg3);color:#fff;font-size:16px;font-weight:800;cursor:pointer">\u2039</button><span id="cbCount" style="font-size:12px;font-weight:800">1 / '+p.files.length+'</span><button id="cbNext" aria-label="next" style="width:34px;height:34px;border-radius:20px;border:1px solid var(--line);background:var(--bg3);color:#fff;font-size:16px;font-weight:800;cursor:pointer">\u203a</button></div>'+
+        '<div id="cbDots" style="display:flex;align-items:center;justify-content:center;gap:7px;margin:8px 0 0">'+dots+'</div>'+
+        '<div id="cbStrip" style="display:flex;gap:6px;overflow-x:auto;margin:8px 0 0;padding-bottom:2px;justify-content:'+(p.files.length>6?"flex-start":"center")+'">'+strip+'</div>'
+      : '<div class="cb-count"><span id="cbCount">1 / 1</span></div>')+
+    '</section>'+
     '<section class="bx-whead"><h1>'+esc(p.title||"Untitled")+'</h1>'+
     '<p class="mut">'+p.files.length+' file'+(p.files.length>1?"s":"")+' \u2022 uploaded '+esc(fmtTs(p.createdAt))+(sb?" \u2022 shared":"")+'</p>'+
     '<div class="bx-mbar"><div class="bx-mbar-l"></div><div class="bx-mbar-r">'+
@@ -231,13 +251,34 @@ async function showPost(id){
     '</div></div></section>';
   const slider = document.getElementById("cbSlider");
   const count = document.getElementById("cbCount");
-  const update = ()=>{
+  const tagL = document.getElementById("cbTagL");
+  const goTo = (i)=>{
+    i = Math.min(p.files.length-1, Math.max(0, i));
     const w = slider.clientWidth||1;
-    const i = Math.min(p.files.length-1, Math.max(0, Math.round(slider.scrollLeft/w)));
-    count.textContent = (i+1)+" / "+p.files.length;
+    try{ slider.scrollTo({ left: i*w, behavior:"smooth" }); }catch(e){ slider.scrollLeft = i*w; }
+  };
+  const curIdx = ()=>{
+    const w = slider.clientWidth||1;
+    return Math.min(p.files.length-1, Math.max(0, Math.round(slider.scrollLeft/w)));
+  };
+  const update = ()=>{
+    const i = curIdx();
+    if(count) count.textContent = (i+1)+" / "+p.files.length;
+    if(tagL) tagL.textContent = (i+1)+" / "+p.files.length;
+    const dotsEl = document.getElementById("cbDots");
+    if(dotsEl) dotsEl.querySelectorAll(".cb-dot").forEach((d,k)=>{ d.style.background = k===i ? "#fff" : "rgba(255,255,255,.35)"; });
+    const stripEl = document.getElementById("cbStrip");
+    if(stripEl) stripEl.querySelectorAll(".cb-th2").forEach((b,k)=>{ b.style.border = k===i ? "2px solid #fff" : "2px solid rgba(255,255,255,.25)"; });
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{ clearTimeout(slider._t); slider._t = setTimeout(update,120); }, {passive:true});
+  const prev = document.getElementById("cbPrev"), next = document.getElementById("cbNext");
+  if(prev) prev.onclick = ()=>goTo(curIdx()-1);
+  if(next) next.onclick = ()=>goTo(curIdx()+1);
+  const dotsEl0 = document.getElementById("cbDots");
+  if(dotsEl0) dotsEl0.querySelectorAll(".cb-dot").forEach(d=>{ d.onclick = ()=>goTo(Number(d.getAttribute("data-i")||"0")); });
+  const stripEl0 = document.getElementById("cbStrip");
+  if(stripEl0) stripEl0.querySelectorAll(".cb-th2").forEach(b=>{ b.onclick = ()=>goTo(Number(b.getAttribute("data-i")||"0")); });
   // view-only: block long-press / right-click save menu on uploads
   slider.addEventListener("contextmenu",(e)=>{ e.preventDefault(); });
   // any rotation left by older builds is cleared so the true frame always shows
