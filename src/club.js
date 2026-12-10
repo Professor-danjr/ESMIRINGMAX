@@ -297,7 +297,16 @@ async function showPost(id){
     d.innerHTML = "build="+(window.ESM_BUILD||"?")+" idx="+curIdx()+" scroll="+Math.round(slider.scrollLeft*10)/10+"/"+slider.clientWidth+" innerW="+window.innerWidth+" docOver="+(document.documentElement.scrollWidth-document.documentElement.clientWidth)+"<br>"+rows+"<br>(tap counter 5x to close)";
     document.body.appendChild(d);
   };
-  if(count) count.onclick = ()=>{ const n = Date.now(); tapN = (n-tapT < 800) ? tapN+1 : 1; tapT = n; if(tapN>=5){ tapN = 0; diag(); } };
+  if(count || tagL){
+    const trig = ()=>{
+      const n = Date.now(); tapN = (n-tapT < 800) ? tapN+1 : 1; tapT = n;
+      if(tapN>=5){ tapN = 0; diag(); }
+    };
+    // BOTH the "i / N" counter below AND the overlay pill on the video —
+    // whichever is tapped 5x fast opens the diagnostic.
+    if(count){ count.style.cursor = "pointer"; count.onclick = trig; }
+    if(tagL){ tagL.style.cursor = "pointer"; tagL.onclick = trig; }
+  }
   const prev = document.getElementById("cbPrev"), next = document.getElementById("cbNext");
   if(prev) prev.onclick = ()=>goTo(curIdx()-1);
   if(next) next.onclick = ()=>goTo(curIdx()+1);
