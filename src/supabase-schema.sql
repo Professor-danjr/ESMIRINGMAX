@@ -56,7 +56,8 @@ update storage.buckets set file_size_limit = 1047527424 where id = 'club-media';
 -- Then on your phone open #/club/owner once and type the token to unlock Delete.
 
 -- visitor log (owner-only reads: NO select policy, so anon can INSERT a visit
--- row but never list them; read them in Dashboard > Table Editor > club_visits)create table if not exists public.club_visits (
+-- row but never list them; read them in Dashboard > Table Editor > club_visits)
+create table if not exists public.club_visits (
   id bigserial primary key,
   created_at timestamptz not null default now(),
   page text not null default '/',

@@ -266,11 +266,27 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/aim/"><img src="'+(window.ESM_AIM?window.ESM_AIM.art:"")+'" alt="Eporner"><span>EPORNER</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/sbb/"><img src="'+(window.ESM_SBB?window.ESM_SBB.art:"")+'" alt="SarapBby"><span>SARAPBBY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/hdh/"><img src="'+(window.ESM_HDH?window.ESM_HDH.art:"")+'" alt="MoviesHDHub"><span>MOVIESHDHUB</span><small>Tap to enter &rsaquo;</small></a>'+
-    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p><nav id="esmGateBar"><a href="#/chat"><span class="gb-ico">\uD83D\uDCAC</span><span>Global Chat</span></a></nav></div>';
+    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p><button id="gcHead" type="button" aria-label="Global Chat"><span>\uD83D\uDCAC</span><b id="gcUnread" hidden></b></button></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
   gateAgeDelegate(document.querySelector(".esm-gate"));
-  try{ const ga=document.querySelector("#esmGateBar a"); if(ga&&!ga.dataset.chatBound){ ga.dataset.chatBound="1"; ga.addEventListener("click",function(e){ e.preventDefault(); showChat(); }); } }catch(e){}
+  try{
+    const gh=document.getElementById("gcHead");
+    if(gh&&!gh.dataset.hbound){
+      gh.dataset.hbound="1";
+      let pos={s:"r",y:0.62};
+      try{ const p=JSON.parse(localStorage.getItem("esm_chat_head")||"null"); if(p&&(p.s==="l"||p.s==="r")&&p.y>0.05&&p.y<0.95) pos=p; }catch(e){}
+      const place=function(){ const W=window.innerWidth,H=window.innerHeight; gh.style.left=(pos.s==="l"?12:Math.max(12,W-68))+"px"; gh.style.top=Math.round(Math.min(Math.max(pos.y,0.08),0.9)*H)+"px"; };
+      place();
+      let down=false,moved=false,sx=0,sy=0,sl=0,st=0;
+      gh.addEventListener("pointerdown",function(e){ down=true; moved=false; sx=e.clientX; sy=e.clientY; const r=gh.getBoundingClientRect(); sl=r.left; st=r.top; gh.classList.add("drag"); try{ gh.setPointerCapture(e.pointerId); }catch(_){} });
+      gh.addEventListener("pointermove",function(e){ if(!down) return; const dx=e.clientX-sx,dy=e.clientY-sy; if(Math.abs(dx)+Math.abs(dy)>9) moved=true; if(moved){ gh.style.left=Math.min(Math.max(sl+dx,4),window.innerWidth-60)+"px"; gh.style.top=Math.min(Math.max(st+dy,4),window.innerHeight-60)+"px"; } });
+      const hup=function(){ if(!down) return; down=false; gh.classList.remove("drag"); if(!moved){ showChat(); return; } const r=gh.getBoundingClientRect(); const side=(r.left+r.width/2)<window.innerWidth/2?"l":"r"; pos={s:side,y:(r.top+r.height/2)/window.innerHeight}; try{ localStorage.setItem("esm_chat_head",JSON.stringify(pos)); }catch(_){} place(); };
+      gh.addEventListener("pointerup",hup);
+      gh.addEventListener("pointercancel",function(){ down=false; gh.classList.remove("drag"); place(); });
+    }
+    chatHeadBadge();
+  }catch(e){}
   try{ const gf=document.getElementById("esmGateSearch"); if(gf) gf.addEventListener("submit",e=>{ e.preventDefault(); const v=((document.getElementById("esmGateSearchIn")||{}).value||"").trim(); if(v) go("/search?q="+encodeURIComponent(v)); }); }catch(e){}
   if(gv !== "grid") gateCoverflow();
   // 18+ gates (club/mnp) are delegated on the gate root above (covers grid + all slider clones)
@@ -367,16 +383,11 @@ function gateCoverflow(){
   setTimeout(paint,120);
 }
 
-// ---------- Global Chat (landing bottom bar > #/chat): max 12 shared messages.
+// ---------- Global Chat (Messenger-style chat head on gate > floating window).
 // Trim rule (user req): rows > 12 -> oldest auto-deleted, newest 4 stay.
 // Runs via SECURITY DEFINER trim_chat() rpc (see supabase-schema.sql) — no worker needed.
-// #esmGateBar is the extension slot for the future bottom-nav replacement.
 if(!document.getElementById("esmChatCss")){ try{ const st=document.createElement("style"); st.id="esmChatCss"; st.textContent=
 "body.gate-mode .bnav,body.chat-mode .bnav{display:none}\n"+
-"#esmGateBar{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;background:rgba(10,10,12,.94);border-top:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding-bottom:env(safe-area-inset-bottom)}\n"+
-"#esmGateBar a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px 11px;color:#fff;text-decoration:none;font-size:14px;font-weight:800}\n"+
-"#esmGateBar a:active{opacity:.7}\n"+
-".gb-ico{font-size:18px}\n"+
 ".gc-wrap{max-width:640px;margin:0 auto;padding:12px 14px 28px}\n"+
 ".gc-head{display:flex;align-items:center;gap:10px;padding:4px 0 8px}\n"+
 ".gc-head b{font-size:17px}\n"+
@@ -406,11 +417,39 @@ if(!document.getElementById("esmChatSheetCss")){ try{ const css=document.createE
 "#gcSheet .gc-list{overflow-y:auto;flex:1 1 auto}\n"+
 "#gcClose{margin-left:12px;background:#22232b;border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:8px;font-size:16px;line-height:1;padding:4px 10px;cursor:pointer}\n";
 document.head.appendChild(css); }catch(e){} }
+if(!document.getElementById("esmChatHeadCss")){ try{ const css=document.createElement("style"); css.id="esmChatHeadCss"; css.textContent=
+"#gcHead{position:fixed;z-index:210;width:56px;height:56px;border-radius:50%;background:linear-gradient(135deg,#22c55e,#0ea5e9);border:2px solid rgba(255,255,255,.85);box-shadow:0 6px 20px rgba(0,0,0,.55);display:flex;align-items:center;justify-content:center;font-size:26px;cursor:grab;touch-action:none;transition:left .25s ease,top .25s ease;padding:0}\n"+
+"#gcHead.drag{transition:none;cursor:grabbing;opacity:.92}\n"+
+"#gcHead>span{pointer-events:none;line-height:1}\n"+
+"#gcUnread{position:absolute;top:-5px;right:-5px;background:#ef4444;color:#fff;font-size:11px;font-weight:800;min-width:20px;height:20px;border-radius:10px;display:flex;align-items:center;justify-content:center;padding:0 5px;border:2px solid #101014}\n"+
+"#gcUnread[hidden]{display:none}\n"+
+"#gcWin{position:fixed;z-index:220;right:12px;bottom:12px;width:min(340px,calc(100vw - 24px));height:min(480px,calc(100dvh - 150px));min-height:280px;background:#101014;border:1px solid rgba(255,255,255,.15);border-radius:16px;display:flex;flex-direction:column;overflow:hidden;box-shadow:0 12px 40px rgba(0,0,0,.6)}\n"+
+".gcw-head{display:flex;align-items:center;gap:8px;padding:10px 8px 10px 12px;background:#18181f;border-bottom:1px solid rgba(255,255,255,.1);flex:0 0 auto}\n"+
+".gcw-head b{font-size:15px}\n"+
+".gcw-dot{width:9px;height:9px;border-radius:50%;background:#22c55e;flex:0 0 auto}\n"+
+"#gcWin .gc-list{flex:1 1 auto;overflow-y:auto;padding:10px 12px}\n"+
+"#gcWin .gc-form{margin-top:0;padding:10px 12px calc(10px + env(safe-area-inset-bottom));border-top:1px solid rgba(255,255,255,.1);flex:0 0 auto}\n"+
+"#gcWin #gcName{flex:0 1 84px}\n";
+document.head.appendChild(css); }catch(e){} }
 let chatTimer=0, chatTok=0, chatSending=false, chatPainted=false;
-function chatStop(){ chatTok++; try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){} try{ document.removeEventListener("keydown",chatKey); }catch(e){} try{ const w=document.getElementById("gcSheetWrap"); if(w) w.remove(); }catch(e){} try{ document.body.style.overflow=""; }catch(e){} }
+function chatStop(){ chatTok++; try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){} try{ document.removeEventListener("keydown",chatKey); }catch(e){} try{ const w=document.getElementById("gcWinWrap"); if(w) w.remove(); }catch(e){} try{ const o=document.getElementById("gcSheetWrap"); if(o) o.remove(); }catch(e){} try{ const h=document.getElementById("gcHead"); if(h) h.style.display=""; }catch(e){} try{ document.body.style.overflow=""; }catch(e){} }
 function chatKey(e){ try{ if(e&&e.key==="Escape"){ const c=document.getElementById("gcClose"); if(c) c.click(); } }catch(err){} }
 function chatCfg(){ try{ const s=window.ESM_STACK||{}; const u=String(s.SUPABASE_URL||"").trim().replace(/\/+$/,""); const k=String(s.SUPABASE_ANON_KEY||"").trim(); return (u&&k)?{url:u,key:k}:null; }catch(e){ return null; } }
 function chatH(cfg,json){ const h={"apikey":cfg.key,"Authorization":"Bearer "+cfg.key}; if(json) h["Content-Type"]="application/json"; return h; }
+function chatSeenGet(){ try{ return parseInt(localStorage.getItem("esm_chat_seen")||"0",10)||0; }catch(e){ return 0; } }
+function chatSeenSet(v){ try{ localStorage.setItem("esm_chat_seen",String(v)); }catch(e){} }
+async function chatHeadBadge(){
+  try{
+    const b=document.getElementById("gcUnread"); if(!b) return;
+    const cfg=chatCfg(); if(!cfg) return;
+    const r=await fetch(cfg.url+"/rest/v1/global_chat?select=id&order=id.desc&limit=12",{headers:chatH(cfg)});
+    if(!r.ok) return;
+    const rows=await r.json();
+    const seen=chatSeenGet();
+    const n=(Array.isArray(rows)?rows:[]).filter(x=>((x.id|0)>seen)).length;
+    if(n>0){ b.textContent=n>9?"9+":String(n); b.hidden=false; } else { b.hidden=true; b.textContent=""; }
+  }catch(e){}
+}
 function chatName(){ try{ return localStorage.getItem("esm_chat_name")||""; }catch(e){ return ""; } }
 function chatNameSet(v){ try{ localStorage.setItem("esm_chat_name",v); }catch(e){} }
 function chatClock(ts){ try{ const d=new Date(ts); let h=d.getHours(); const m=d.getMinutes(); const ap=h>=12?"PM":"AM"; h=h%12||12; return h+":"+(m<10?"0":"")+m+" "+ap; }catch(e){ return ""; } }
@@ -436,27 +475,24 @@ function chatPaint(items,err){
 }
 async function chatRefresh(t){
   const cfg=chatCfg(); if(!cfg){ chatPaint([],"Chat not configured."); return; }
-  try{ const items=await chatFetch(cfg); if(t!==chatTok) return; chatPaint(items,null); }
+  try{ const items=await chatFetch(cfg); if(t!==chatTok) return; try{ let mx=0; for(const m of items){ const id=m.id|0; if(id>mx) mx=id; } if(mx>0) chatSeenSet(mx); }catch(e){} chatPaint(items,null); }
   catch(e){ if(t!==chatTok) return; chatPaint([],(e&&e.message)==="no-table"?"no-table":("Chat load failed ("+((e&&e.message)||"network")+").")); }
 }
 async function showChat(){
   const t=++chatTok;
   try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){}
   chatPainted=false; chatSending=false;
-  try{ document.body.style.overflow="hidden"; }catch(e){}
-  try{ const old=document.getElementById("gcSheetWrap"); if(old) old.remove(); }catch(e){}
+  try{ const h=document.getElementById("gcHead"); if(h) h.style.display="none"; }catch(e){}
+  try{ const old=document.getElementById("gcWinWrap"); if(old) old.remove(); }catch(e){}
   try{ document.removeEventListener("keydown",chatKey); }catch(e){}
   try{ document.addEventListener("keydown",chatKey); }catch(e){}
-  const wrap=document.createElement("div"); wrap.id="gcSheetWrap";
-  wrap.innerHTML='<div id="gcBack"></div><div id="gcSheet" role="dialog" aria-label="Global Chat"><div class="gc-grip"></div><div class="gc-head"><b>Global Chat</b><span class="gc-count" id="gcCount"></span><button type="button" id="gcClose" aria-label="Close">\u00D7</button></div>'+
-  '<p class="gc-hint">Max 12 chats \u2022 pag lumagpas, auto-delete ang luma \u2014 4 bago ang matitira.</p>'+
+  const wrap=document.createElement("div"); wrap.id="gcWinWrap";
+  wrap.innerHTML='<div id="gcWin" role="dialog" aria-label="Global Chat"><div class="gcw-head"><span class="gcw-dot"></span><b>Global Chat</b><span class="gc-count" id="gcCount"></span><button type="button" id="gcClose" aria-label="Close">\u00D7</button></div>'+
   '<div class="gc-list" id="gcList"><p class="gc-empty">Loading\u2026</p></div>'+
   '<form class="gc-form" id="gcForm"><input id="gcName" maxlength="20" placeholder="Name" autocomplete="off" value="'+esc(chatName())+'"><input id="gcMsg" maxlength="200" placeholder="Type a message\u2026" autocomplete="off"><button type="submit" id="gcSend">Send</button></form></div>';
   document.body.appendChild(wrap);
-  requestAnimationFrame(function(){ requestAnimationFrame(function(){ const sh=document.getElementById("gcSheet"); if(sh) sh.classList.add("open"); }); });
   const close=function(){ if(t!==chatTok) return; if(location.hash==="#/chat"||location.hash==="#/chat/"){ location.hash="#/"; } else { chatStop(); } };
-  const back=document.getElementById("gcBack"), x=document.getElementById("gcClose");
-  if(back) back.onclick=close;
+  const x=document.getElementById("gcClose");
   if(x) x.onclick=close;
   const form=document.getElementById("gcForm"), nm=document.getElementById("gcName"), mi=document.getElementById("gcMsg"), btn=document.getElementById("gcSend");
   if(form) form.onsubmit=function(ev){
