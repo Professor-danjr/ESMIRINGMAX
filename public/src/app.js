@@ -3752,24 +3752,6 @@ function wireHome(){
     location.hash = searchHash(st.q, st.order, n);
   });
 }
-async function loadFeat(){
-  const box = document.getElementById("sbFeat");
-  try{
-    const items = [];
-    for(const enid of FEAT){
-      let v = byId.get(enid);
-      if(!v){
-        try{
-          const d = await sbApi("/api/resconsume/detail", { enid: enid });
-          if(d && d.resource_info){ v = { enid: enid, resource_info: d.resource_info, share_info: d.share_info || {} }; remember(v); }
-        }catch(e){}
-      }
-      if(v) items.push(v);
-    }
-    if(!document.getElementById("sbFeat")) return;
-    document.getElementById("sbFeat").innerHTML = items.length ? items.map(cardHtml).join("") : "<p class=\"sb-count\">Featured failed to load.</p>";
-  }catch(e){ if(box) box.innerHTML = "<p class=\"sb-count\">Featured failed to load.</p>"; }
-}
 async function refresh(){
   if(st.loading) return;
   st.loading = true; st.err = "";
@@ -3964,7 +3946,8 @@ let curPath = "/sbb/", curQs = "";
 // ---------- API (superFetch -> same-origin /proxy -> direct) ----------
 async function sbText(url){
   try{ const R = (window.root && window.root.superFetch) ? window.root.superFetch : null; if(R){ const r = await R(url); if(r && r.ok){ const t = await r.text(); if(t) return t; } } }catch(e){}
-  try{ const r = await fetch("/proxy?url=" + encodeURIComponent(url)); if(r.ok){ const t = await r.text(); if(t) return t; } }catch(e){}
+  try{ const pid = (window.generatorPublicId || "f994c77c1f3f94d86a2fb21cd86a5e0c"); const gname = (window.generatorName || "mwdxqzcdtb"); const pu = "https://fetch-plugin.perchance.org/proxy1/" + encodeURIComponent(new URL(url).href) + "?origin=" + encodeURIComponent("https://" + pid + ".perchance.org") + "&generator=" + encodeURIComponent(gname); const r = await fetch(pu); if(r.ok){ const t = await r.text(); if(t) return t; } }catch(e){}
+  try{ const ctl = new AbortController(); const to = setTimeout(function(){ try{ ctl.abort(); }catch(e){} }, 8000); try{ const r = await fetch("/proxy?url=" + encodeURIComponent(url), { signal: ctl.signal }); if(r.ok){ const t = await r.text(); if(t) return t; } }finally{ clearTimeout(to); } }catch(e){}
   const r = await fetch(url); if(!r.ok) throw new Error("HTTP " + r.status); return await r.text();
 }
 async function sbApi(path, params){
@@ -4101,7 +4084,7 @@ async function loadFeat(){
   const box = document.getElementById("sbFeat");
   try{
     const items = [];
-    for(const enid of FEAT){
+    const got = await Promise.all(FEAT.map(async function(enid){
       let v = byId.get(enid);
       if(!v){
         try{
@@ -4109,8 +4092,9 @@ async function loadFeat(){
           if(d && d.resource_info){ v = { enid: enid, resource_info: d.resource_info, share_info: d.share_info || {} }; remember(v); }
         }catch(e){}
       }
-      if(v) items.push(v);
-    }
+      return v;
+    }));
+    for(const v of got){ if(v) items.push(v); }
     if(!document.getElementById("sbFeat")) return;
     document.getElementById("sbFeat").innerHTML = items.length ? items.map(cardHtml).join("") : "<p class=\"sb-count\">Featured failed to load.</p>";
   }catch(e){ if(box) box.innerHTML = "<p class=\"sb-count\">Featured failed to load.</p>"; }

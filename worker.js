@@ -10,10 +10,12 @@ export default {
         return new Response("bad url", { status: 400 });
       }
       try {
+        const ref = (target.startsWith("https://api.ytbvideoly.com/") || target.startsWith("https://sarapbby.com/")) ? "https://sarapbby.com/" : "https://bibamax.ph/";
         const r = await fetch(target, {
+          signal: AbortSignal.timeout(25000),
           headers: {
             "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
-            "Referer": "https://bibamax.ph/",
+            "Referer": ref,
             "Accept": "text/html,application/json,*/*"
           }
         });
@@ -27,7 +29,7 @@ export default {
           }
         });
       } catch (e) {
-        return new Response("proxy fail", { status: 502 });
+        return new Response("proxy fail", { status: (e && e.name === "TimeoutError") ? 504 : 502 });
       }
     }
     // Owner-only PinayClub18+ delete: POST /club-delete {token,id} or {token,action:"check"}.
