@@ -250,7 +250,7 @@ function renderGate(){
     sineCard='<a class="esm-gate-card" href="'+esc(href)+'"'+ext+'><img src="src/images/sinecenter.jpg" alt="SineCenter"><span>SINECENTER</span><small>Tap to enter &rsaquo;</small></a>';
   }
   viewEl().innerHTML=(window.ESM_Ads?ESM_Ads.slot("top"):"")+
-    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p>'+(gv==="slider"?'<p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p>':"")+'<p class="esm-online" hidden><span class="esm-dot"></span><b data-online-count>connecting&#8230;</b></p></div><div class="esm-viewsw" role="tablist" aria-label="Card style"><button type="button" data-gv="grid">Grid</button><button type="button" data-gv="slider">Slider</button></div>'+(gv==="grid"?'<div class="esm-gate-grid" id="esmGateCards">':'<div class="esm-gate-cards" id="esmGateCards">')+''+
+    '<div class="esm-gate"><div class="esm-gate-head"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span><p>Choose your cinema</p>'+(gv==="slider"?'<p class="esm-gate-hint">&lsaquo; Swipe &rsaquo;</p>':"")+'<p class="esm-online" hidden><span class="esm-dot"></span><b data-online-count>connecting&#8230;</b></p></div><form class="esm-gsearch" id="esmGateSearch" role="search"><input id="esmGateSearchIn" type="search" placeholder="Search all cinemas&#8230;" autocomplete="off" aria-label="Search all cinemas"><button type="submit">Search</button></form><div class="esm-viewsw" role="tablist" aria-label="Card style"><button type="button" data-gv="grid">Grid</button><button type="button" data-gv="slider">Slider</button></div>'+(gv==="grid"?'<div class="esm-gate-grid" id="esmGateCards">':'<div class="esm-gate-cards" id="esmGateCards">')+''+
     '<a class="esm-gate-card" href="#/movies/vmx/"><img src="src/images/vmx.jpg" alt="VMX"><span>VMX</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/rvo/"><img src="'+window.ESM_RVO.art+'" alt="Rivo"><span>RIVO</span><small>Tap to enter &rsaquo;</small></a>'+
     sineCard+
@@ -267,6 +267,7 @@ function renderGate(){
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
   gateAgeDelegate(document.querySelector(".esm-gate"));
+  try{ const gf=document.getElementById("esmGateSearch"); if(gf) gf.addEventListener("submit",e=>{ e.preventDefault(); const v=((document.getElementById("esmGateSearchIn")||{}).value||"").trim(); if(v) go("/search?q="+encodeURIComponent(v)); }); }catch(e){}
   if(gv !== "grid") gateCoverflow();
   // 18+ gates (club/mnp) are delegated on the gate root above (covers grid + all slider clones)
 }
@@ -394,8 +395,10 @@ async function route(){
   if(path==="/club"||path.startsWith("/club/")){ if(needMod(window.ESM_Club,path,"src/club.js")) return; window.ESM_Club.route(path); return; }
   // Hidden owner visitor-log list (unlinked #/owner/ route, not in any nav)
   if(path==="/owner"||path==="/owner/"){ if(needMod(window.ESM_Owner,path,"src/owner.js")) return; window.ESM_Owner.route(); return; }
-  // search page? /?s=
-  if((path==="/"&&qs.includes("s="))||path.startsWith("/search")){ return routeSearch(path+qs); }
+  // global search (all sections, grouped results)
+  if(path==="/search"||path==="/search/"){ if(needMod(window.ESM_GS,path,"src/app.js (GlobalSearch section)")) return; window.ESM_GS.route(qs); return; }
+  // legacy VMX site search /?s=
+  if(path==="/"&&qs.includes("s=")){ return routeSearch(path+qs); }
   skeleton("Loading "+path+" \u2026");
   try{
     const html=await bxText(path+qs); if(t!==navToken) return;
@@ -428,6 +431,7 @@ function setNav(path){
   document.body.classList.toggle("aim-mode", path==="/aim"||path.startsWith("/aim/"));
   document.body.classList.toggle("at-mode", path==="/atl"||path.startsWith("/atl/"));
   document.body.classList.toggle("sb-mode", path==="/sbb"||path.startsWith("/sbb/"));
+  document.body.classList.toggle("gs-mode", path==="/search"||path==="/search/");
   $$("[data-nav]").forEach(a=>{
     const p=a.getAttribute("href").slice(1);
     const on = p==="/" ? (path==="/") : path.startsWith(p);
@@ -452,14 +456,14 @@ function initSearch(){
   function close(){ dd.classList.remove("open"); }
   input.addEventListener("input",()=>{ clearTimeout(tm); const v=input.value.trim(); if(v.length<2){close();return;} tm=setTimeout(()=>suggest(v),200); });
   document.addEventListener("click",e=>{ if(!wrap.contains(e.target)) close(); });
-  input.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go("/?s="+encodeURIComponent(input.value.trim())); close(); input.blur(); } if(e.key==="Escape") close(); });
+  input.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go("/search?q="+encodeURIComponent(input.value.trim())); close(); input.blur(); } if(e.key==="Escape") close(); });
   async function suggest(q){
     if(ac) try{ac.abort();}catch{} ac=new AbortController();
     try{
       const d=await bxJson("/api/search-suggest?q="+encodeURIComponent(q));
       const grp=(label,arr)=>{ if(!arr||!arr.length) return ""; return '<div class="sf-dd-sec">'+esc(label)+'</div>'+arr.slice(0,6).map(it=>'<a class="sf-dd-item" href="#'+esc(it.url)+'"><span class="sf-dd-meta"><span class="sf-dd-t">'+esc(it.title)+'</span><span class="sf-dd-s">'+esc(it.sub||it.tag||"")+'</span></span></a>').join(""); };
       const html=grp("Movies & Shows",d.titles)+grp("Series",d.series)+grp("Shorts",d.shorts)+grp("Cast",d.cast)+grp("Scenes",d.scenes);
-      dd.innerHTML=(html||'<div class="sf-dd-sec">No quick hits</div>')+'<a class="sf-dd-all" href="#/?s='+encodeURIComponent(q)+'">See all results \u2192</a>';
+      dd.innerHTML=(html||'<div class="sf-dd-sec">No quick hits</div>')+'<a class="sf-dd-all" href="#/search?q='+encodeURIComponent(q)+'">See all results \u2192</a>';
       dd.classList.add("open");
     }catch{ }
   }
@@ -4263,6 +4267,116 @@ function route(path, qs){
 window.ESM_SBB = { route: route, gateEntry: gateEntry, art: ART };
 })();
 
+
+/* ===== GlobalSearch: one query across ALL sections, grouped results =====
+   Route #/search?q= — VMX + Sine + Movy + Rive + Atlantic + Rivo (shared TMDB
+   fetch, 4 groups) + B7 + MNP + LiveTV(PH) + Club/EPORNER/SBB (18+, locked
+   until the shared esm_age_ok flag is set). MGit-safe: vendored here. */
+(() => {
+const viewEl = () => document.getElementById("bxView");
+const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+const enc = encodeURIComponent;
+if(!document.getElementById("esmGsCss")){ try{ const c=document.createElement("style"); c.id="esmGsCss";
+c.textContent="body.gs-mode .bnav{display:none}\n"
++".esm-gsearch{display:flex;gap:8px;padding:12px 16px 0;max-width:440px;margin:0 auto}\n"
++".esm-gsearch input{flex:1;min-width:0;background:var(--bg2);border:1px solid var(--line);border-radius:999px;color:var(--fg);padding:10px 16px;font-size:14px;font-family:inherit;outline:none}\n"
++".esm-gsearch input:focus{border-color:var(--acc2)}\n"
++".esm-gsearch button{background:var(--acc2);border:0;color:#04121c;border-radius:999px;padding:0 20px;font-size:14px;font-weight:800;cursor:pointer;font-family:inherit}\n"
++".gs-wrap{max-width:760px;margin:0 auto;padding:6px 0 46px}\n"
++".gs-search{display:flex;gap:8px;margin:12px 16px 4px}\n"
++".gs-search input{flex:1;min-width:0;background:#18181b;border:1px solid rgba(255,255,255,.16);border-radius:10px;color:#fff;padding:12px 14px;font-size:15px;font-family:inherit;outline:none}\n"
++".gs-search button{background:#e50914;border:0;border-radius:10px;color:#fff;font-weight:800;padding:0 18px;font-size:14px;cursor:pointer;font-family:inherit}\n"
++".gs-count{color:#71717a;font-size:12.5px;padding:2px 16px 0;margin:0}\n"
++".gs-sec{margin-top:20px}\n"
++".gs-sechd{display:flex;align-items:center;gap:8px;padding:0 16px 8px}\n"
++".gs-sechd h2{color:#fff;font-size:17px;margin:0}\n"
++".gs-sechd .n{font-size:11px;font-weight:800;background:rgba(255,255,255,.12);color:#fff;border-radius:20px;padding:2px 9px}\n"
++".gs-sechd a{margin-left:auto;font-size:13px;font-weight:700;color:#7dd3fc;text-decoration:none;white-space:nowrap}\n"
++".gs-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 8px;padding:0 16px}\n"
++".gs-card{color:#fff;text-decoration:none;min-width:0}\n"
++".gs-post{display:block;position:relative;aspect-ratio:2/3;background:#1c1c20;border-radius:10px;overflow:hidden}\n"
++".gs-post.wide{aspect-ratio:16/10}\n"
++".gs-post img{width:100%;height:100%;object-fit:cover;display:block;background:#000}\n"
++".gs-tl{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800;color:#52525b}\n"
++".gs-badge{position:absolute;right:6px;bottom:6px;background:rgba(0,0,0,.78);color:#fff;font-size:11px;font-weight:700;padding:2px 6px;border-radius:6px}\n"
++".gs-ct{display:block;font-size:12px;font-weight:700;margin-top:5px;line-height:1.3;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}\n"
++".gs-cm{display:block;font-size:11px;color:#a1a1aa;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}\n"
++".gs-lock{margin:0 16px;border:1px dashed rgba(255,255,255,.25);border-radius:12px;padding:16px;text-align:center;color:#d4d4d8;font-size:13px}\n"
++".gs-lock b{color:#fff}\n"
++".gs-verify{margin-top:10px;background:#e50914;border:0;border-radius:10px;color:#fff;font-weight:800;padding:10px 22px;font-size:14px;cursor:pointer;font-family:inherit}\n"
++".gs-err{margin:0 16px;color:#a1a1aa;font-size:13px}\n"
++".gs-err button{margin-left:8px;background:#27272a;border:1px solid rgba(255,255,255,.15);color:#fff;border-radius:8px;padding:5px 12px;font-size:12px;font-weight:700;cursor:pointer;font-family:inherit}\n"
++".gs-load{text-align:center;color:#a1a1aa;padding:26px 0;font-size:13px}\n"
++".gs-spin{width:30px;height:30px;margin:0 auto 10px;border:3px solid rgba(255,255,255,.15);border-top-color:#e50914;border-radius:50%;animation:gsSpin .9s linear infinite}\n"
++"@keyframes gsSpin{to{transform:rotate(360deg)}}\n"
++".gs-hint{text-align:center;color:#71717a;padding:30px 20px;font-size:14px}\n";
+document.head.appendChild(c); }catch(e){} }
+const IMG="https://image.tmdb.org/t/p/", TDB="https://db.wecollege.net/3", PER=6;
+let tok=0, tmdbCache={q:"\0",p:null};
+function qsParse(qs){ const o={}; (qs||"").replace(/^\?/,"").split("&").forEach(p=>{ const i=p.indexOf("="); if(i>0) o[decodeURIComponent(p.slice(0,i))]=decodeURIComponent(p.slice(i+1)); }); return o; }
+function ageOk(){ try{ if(localStorage.getItem("esm_age_ok")==="1") return true; }catch(e){} try{ if(sessionStorage.getItem("esm_age_ok")==="1") return true; }catch(e){} return false; }
+function ageRemember(){ try{ localStorage.setItem("esm_age_ok","1"); }catch(e){} try{ sessionStorage.setItem("esm_age_ok","1"); }catch(e){} }
+function fto(url,ms,opts){ const c=(typeof AbortController!=="undefined")?new AbortController():null; const t=c?setTimeout(()=>{try{c.abort();}catch(e){}},ms||10000):0; const pr=fetch(url,Object.assign({},opts||{},c?{signal:c.signal}:{})); return pr.then(r=>{if(t)clearTimeout(t);return r;},e=>{if(t)clearTimeout(t);throw e;}); }
+async function jGet(url,ms){ const r=await fto(url,ms||10000); if(!r.ok) throw new Error("HTTP "+r.status); return r.json(); }
+async function jAny(urls,ms){ let last=null; for(const u of urls){ try{ return await jGet(u,ms); }catch(e){ last=e; } } throw last||new Error("load failed"); }
+async function tGet(url,ms){ const r=await fto(url,ms||12000); if(!r.ok) throw new Error("HTTP "+r.status); return r.text(); }
+function superF(){ try{ return (window.root&&window.root.superFetch)||window.superFetch||null; }catch(e){ return null; } }
+async function tChain(url){ const rf=superF(); if(rf){ try{ const r=await rf(url); if(r&&r.ok){ const t=await r.text(); if(t&&t.length>200) return t; } }catch(e){} } try{ const pr=await fto("/proxy?url="+enc(url),12000); if(pr.ok){ const t=await pr.text(); if(t&&t.length>200) return t; } }catch(e){} return tGet(url,12000); }
+async function tChainSB(url){ const rf=superF(); if(rf){ try{ const r=await rf(url); if(r&&r.ok){ const t=await r.text(); if(t) return t; } }catch(e){} } try{ const pid=(window.generatorPublicId||"f994c77c1f3f94d86a2fb21cd86a5e0c"); const gname=(window.generatorName||"mwdxqzcdtb"); const pu="https://fetch-plugin.perchance.org/proxy1/"+enc(new URL(url).href)+"?origin="+enc("https://"+pid+".perchance.org")+"&generator="+enc(gname); const r=await fto(pu,10000); if(r.ok){ const t=await r.text(); if(t) return t; } }catch(e){} try{ const ctl=new AbortController(); const to=setTimeout(function(){ try{ ctl.abort(); }catch(e){} },8000); try{ const r=await fetch("/proxy?url="+enc(url),{signal:ctl.signal}); if(r.ok){ const t=await r.text(); if(t) return t; } }finally{ clearTimeout(to); } }catch(e){} return tGet(url,12000); }
+function dec(s){ try{ const t=document.createElement("textarea"); t.innerHTML=String(s==null?"":s); return t.value; }catch(e){ return String(s||""); } }
+function lockHtml(name){ return '<div class="gs-lock"><b>18+ only \u2014 '+esc(name)+'</b><br>Verify once to unlock these results on this device.<br><button class="gs-verify" data-gs-verify>Verify I am 18+</button></div>'; }
+// ---------- runners (each returns an array of {href,poster,wide,noref,title,meta,badge}) ----------
+async function runVmx(q){ const u="https://bibamax.ph/api/search-suggest?q="+enc(q); const rf=superF(); if(rf){ try{ const r=await rf(u); if(r){ const j=(typeof r.json==="function")?await r.json():JSON.parse(await r.text()); return vmxItems(j); } }catch(e){} } try{ const pr=await fto("/proxy?url="+enc(u),10000); if(pr.ok){ const j=await pr.json(); return vmxItems(j); } }catch(e){} const r2=await fto(u,10000); return vmxItems(await r2.json()); }
+function vmxItems(d){ const out=[]; ["titles","series","shorts"].forEach(k=>{ ((d&&d[k])||[]).forEach(it=>{ if(it&&it.url) out.push({href:"#"+it.url,poster:"",title:it.title||"Untitled",meta:it.sub||it.tag||k}); }); }); return out.slice(0,PER); }
+async function runSine(q){ const u="https://moviepire.co/search?q="+enc(q); const j=await jAny([u,"/proxy?url="+enc(u)],10000); const items=((j&&j.success&&j.data)||[]).slice(0,PER); return items.map(it=>({href:"#/sine/watch/"+it.type+"/"+it.id,poster:it.poster||"",title:it.title||"Untitled",meta:(it.type==="series"?"TV":"Movie")+(it.date?" \u00b7 "+String(it.date).slice(0,4):"")})); }
+function tmdbP(q){ if(tmdbCache.q===q&&tmdbCache.p) return tmdbCache.p; const u=TDB+"/search/multi?query="+enc(q)+"&language=en&page=1&include_adult=false"; const p=(async()=>{ const j=await jAny([u,"/proxy?url="+enc(u)],10000); return ((j&&j.results)||[]).filter(m=>(m.media_type==="movie"||m.media_type==="tv")&&m.poster_path).slice(0,PER).map(m=>({id:m.id,type:m.media_type==="tv"?"series":"movie",title:m.title||m.name||"Untitled",poster:IMG+"w342"+m.poster_path,meta:((m.vote_average?"\u2605 "+Number(m.vote_average).toFixed(1)+" \u00b7 ":"")+((m.release_date||m.first_air_date||"").slice(0,4)))})); })(); tmdbCache={q:q,p:p}; return p; }
+async function runTmdb(prefix,q){ const items=await tmdbP(q); return items.map(it=>({href:prefix+it.type+"/"+it.id,poster:it.poster,title:it.title,meta:it.meta})); }
+async function runB7(q){ const a=await jGet("https://bluray7.com/wp-json/wp/v2/movies?search="+enc(q)+"&per_page="+PER+"&_fields=id,title,date",10000); return (Array.isArray(a)?a:[]).slice(0,PER).map(it=>({href:"#/b7/movie/"+it.id,poster:"",title:dec(it.title&&(it.title.rendered||"")||"Untitled"),meta:"BluRay7"+(it.date?" \u00b7 "+String(it.date).slice(0,4):"")})); }
+function mnpParse(html){ const out=[]; let doc=null; try{ doc=new DOMParser().parseFromString(html,"text/html"); }catch(e){ return out; } doc.querySelectorAll("article.box").forEach(a=>{ const link=a.querySelector("a.tip, a[href]"); const href=link?(link.getAttribute("href")||""):""; const m=(href.match(/moviesnipipay\.me\/([^\/?#]+)/)||[])[1]||""; if(!m) return; const slug=decodeURIComponent(m).replace(/\/$/,""); if(!slug||slug.indexOf("?")>=0) return; const h2=a.querySelector("h2.entry-title"), im=a.querySelector("img"), yr=a.querySelector(".addyear"), ql=a.querySelector(".quality"); out.push({slug:slug,title:h2?h2.textContent.trim():"Untitled",poster:im?(im.getAttribute("src")||""):"",year:yr?yr.textContent.trim():"",quality:ql?ql.textContent.trim():""}); }); const u=[],have={}; out.forEach(it=>{ if(!have[it.slug]){ have[it.slug]=1; u.push(it); } }); return u; }
+async function runMnp(q){ const html=await tChain("https://moviesnipipay.me/?s="+enc(q)); return mnpParse(html).slice(0,PER).map(it=>({href:"#/mnp/title/"+enc(it.slug),poster:it.poster||"",title:dec(it.title),meta:[it.quality,it.year].filter(Boolean).join(" \u00b7 ")})); }
+function lvParse(text){ const out=[]; const parts=String(text||"").split("#EXTINF:"); for(let i=1;i<parts.length;i++){ const chunk=parts[i]; const nl=chunk.indexOf("\n"); if(nl<0) continue; const head=chunk.slice(0,nl), rest=chunk.slice(nl+1); const logo=(head.match(/tvg-logo="([^"]*)"/)||[])[1]||""; const grp=(head.match(/group-title="([^"]*)"/)||[])[1]||""; const cm=head.lastIndexOf(","); const name=(cm>=0?head.slice(cm+1):"").trim()||"Channel"; const um=rest.match(/(https?:\/\/[^\s"']+)/); out.push({name:name,logo:logo,group:grp,url:um?um[1]:""}); } return out; }
+async function runLivetv(q){ let text=null; try{ text=await tGet("https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ph.m3u",12000); }catch(e){ text=await tGet("/proxy?url="+enc("https://raw.githubusercontent.com/iptv-org/iptv/master/streams/ph.m3u"),12000); } const all=lvParse(text); const ql=q.trim().toLowerCase(); const hit=[]; for(let i=0;i<all.length&&hit.length<PER;i++){ if(all[i].name.toLowerCase().indexOf(ql)>=0) hit.push({href:"#/livetv/watch/ph/"+i,poster:all[i].logo||"",wide:true,noref:true,title:all[i].name.replace(/\s*\[[^\]]+\]\s*$/,"").trim()||all[i].name,meta:all[i].group||"Philippines"}); } return hit; }
+function clubThumb(p){ try{ const f=(p.files||[])[0]; if(!f||!f.url) return ""; return /^video\//i.test(f.type||"")?"":f.url; }catch(e){ return ""; } }
+function clubMeta(p){ try{ const n=(p.files||[]).length; return n+" file"+(n>1?"s":""); }catch(e){ return ""; } }
+async function runClub(q){ const s=(window.ESM_STACK||{}); const url=String(s.SUPABASE_URL||"").trim().replace(/\/+$/,""), key=String(s.SUPABASE_ANON_KEY||"").trim(); let posts=[]; if(url&&key){ const r=await fto(url+"/rest/v1/club_posts?select=id,title,created_at,media&order=created_at.desc&limit=100",10000,{headers:{"apikey":key,"Authorization":"Bearer "+key}}); if(!r.ok) throw new Error("Board "+r.status); const rows=await r.json(); posts=(Array.isArray(rows)?rows:[]).map(x=>{ let media=[]; try{ media=Array.isArray(x.media)?x.media:JSON.parse(x.media||"[]"); }catch(e){ media=[]; } return {id:String(x.id),title:x.title||"Untitled",files:(media||[]).map(m=>({type:m.type||"",url:m.url||""})).filter(m=>m.url)}; }); } else { const kv=(window.root&&window.root.kv&&window.root.kv.club18)||null; if(!kv) throw new Error("Storage unavailable"); const ids=(await kv.get("posts"))||[]; for(const id of ids.slice(0,80)){ try{ const p=await kv.get("post:"+id); if(p&&p.files&&p.files.length) posts.push(p); }catch(e){} if(posts.length>=60) break; } } const ql=q.trim().toLowerCase(); return posts.filter(p=>String(p.title||"").toLowerCase().indexOf(ql)>=0).slice(0,PER).map(p=>({href:"#/club/post/"+enc(p.id),poster:clubThumb(p),title:p.title||"Untitled",meta:clubMeta(p)})); }
+async function runEp(q){ const j=await jGet("https://www.eporner.com/api/v2/video/search/?gay=0&lq=0&uncensored=0&query="+enc(q)+"&order=latest&per_page="+PER+"&page=1&thumbsize=small",10000); const vs=(j&&j.videos)||[]; return vs.slice(0,PER).map(v=>{ const th=v.default_thumb&&v.default_thumb.src; const ok=/^https:\/\/[a-z0-9.-]*eporner\.com\//i.test(String(th||"")); const p=new URLSearchParams({t:String(v.title||v.id).slice(0,140),d:String(v.length_min||""),w:String(v.views||0),r:String(v.rate||""),a:String(v.added||""),k:String(v.keywords||"").slice(0,200)}); if(ok) p.set("th",th); return {href:"#/aim/watch/"+v.id+"?"+p.toString(),poster:ok?th:"",wide:true,noref:true,title:v.title||v.id,meta:[String(v.views||0)+" views",v.length_min||""].filter(Boolean).join(" \u00b7 ")}; }); }
+async function runSbb(q){ const base="https://api.ytbvideoly.com", params="lang=en&from_channel=22&hot_order_type=plays_pv&source_domain=sarapbby.com&res_type=4&page=1&count=8&content="+enc(q); const t=await tChainSB(base+"/api/resconsume/list?"+params); let j=null; try{ j=JSON.parse(t); }catch(e){ throw new Error("Bad response"); } if(!j||j.errno!==0) throw new Error("API "+((j&&j.errno)||"?")); return ((j.data&&j.data.detail)||[]).slice(0,PER).map(v=>{ const ri=v.resource_info||{}, sh=v.share_info||{}; const enid=ri.enid||v.enid||""; let title=String(ri.personalized_name||ri.name||enid).replace(/\.(mp4|mkv|avi|mov)$/i,""); const c=sh.cover||{}, th=sh.thumbs||{}; const poster=c.url3||c.url2||c.url1||c.icon||th.url3||th.url2||th.url1||th.icon||""; let dur=""; try{ let sec=parseInt(sh.duration||ri.duration||0,10)||0; const h=Math.floor(sec/3600),m=Math.floor(sec%3600/60),s=sec%60, p=n=>String(n).padStart(2,"0"); dur=h>0?h+":"+p(m)+":"+p(s):m+":"+p(s); }catch(e){} return {href:"#/sbb/watch/"+enc(enid),poster:poster,wide:true,title:title,meta:[ri.adult?"18+":"Movie",dur].filter(Boolean).join(" \u00b7 ")}; }); }
+// ---------- groups ----------
+const GROUPS=[
+ {id:"vmx",title:"VMX",seeAll:q=>"/?s="+enc(q),run:runVmx},
+ {id:"sine",title:"SineCenter",seeAll:q=>"#/sine/search?q="+enc(q),run:runSine},
+ {id:"movy",title:"Movy",seeAll:q=>"#/movy/search?q="+enc(q),run:q=>runTmdb("#/movy/watch/",q)},
+ {id:"rive",title:"Rive",seeAll:q=>"#/rive/search?q="+enc(q),run:q=>runTmdb("#/rive/",q)},
+ {id:"atl",title:"Atlantic",seeAll:q=>"#/atl/search?q="+enc(q),run:q=>runTmdb("#/atl/",q)},
+ {id:"rvo",title:"Rivo",seeAll:q=>"#/rvo/search?q="+enc(q),run:q=>runTmdb("#/rvo/",q)},
+ {id:"b7",title:"BluRay7",seeAll:q=>"#/b7/search?q="+enc(q),run:runB7},
+ {id:"mnp",title:"MoviesNiPipay",seeAll:q=>"#/mnp/search?q="+enc(q),run:runMnp},
+ {id:"livetv",title:"Live TV",seeAll:()=>"#/livetv/",run:runLivetv},
+ {id:"club",title:"PinayClub18+",adult:true,seeAll:()=>"#/club/",run:runClub},
+ {id:"aim",title:"Eporner",adult:true,seeAll:q=>"#/aim/?q="+enc(q),run:runEp},
+ {id:"sbb",title:"SarapBby",adult:true,seeAll:q=>"#/sbb/?c=0&q="+enc(q),run:runSbb}
+];
+function cardHtml(it){ const tile='<span class="gs-tl">'+esc((it.title||"?").trim().charAt(0).toUpperCase()||"?")+"</span>"; const media=it.poster?tile+'<img src="'+esc(it.poster)+'" alt="" loading="lazy"'+(it.noref?' referrerpolicy="no-referrer"':"")+' onerror="this.remove()">':tile; return '<a class="gs-card" href="'+it.href+'"><span class="gs-post'+(it.wide?" wide":"")+'">'+media+(it.badge?'<span class="gs-badge">'+esc(it.badge)+"</span>":"")+'</span><span class="gs-ct">'+esc(it.title)+"</span>"+(it.meta?'<span class="gs-cm">'+esc(it.meta)+"</span>":"")+"</a>"; }
+function secShell(g,q){ return '<section class="gs-sec" id="gs-g-'+g.id+'"><div class="gs-sechd"><h2>'+esc(g.title)+'</h2><span class="n" data-gs-n></span><a href="'+g.seeAll(q)+'">See all \u203a</a></div><div data-gs-body><div class="gs-load"><div class="gs-spin"></div><p>Searching '+esc(g.title)+'\u2026</p></div></div></section>'; }
+function paintBody(g,html){ const s=document.getElementById("gs-g-"+g.id); if(!s) return false; const b=s.querySelector("[data-gs-body]"); if(!b) return false; b.innerHTML=html; return true; }
+function paintCount(g,items){ const s=document.getElementById("gs-g-"+g.id); if(!s) return; const n=s.querySelector("[data-gs-n]"); if(n) n.textContent=items.length?items.length+" hits":""; }
+async function runGroup(g,q,t){ try{ const items=await g.run(q); if(t!==tok) return; paintCount(g,items); if(!paintBody(g,items.length?'<div class="gs-grid">'+items.map(cardHtml).join("")+"</div>":'<p class="gs-err">No hits for \u201c'+esc(q)+"\u201d in "+esc(g.title)+".</p>")) return; }catch(e){ if(t!==tok) return; paintCount(g,[]); paintBody(g,'<p class="gs-err">'+esc((e&&e.message)||"Load failed.")+'<button type="button" data-gs-retry="'+g.id+'">Retry</button></p>'); const s=document.getElementById("gs-g-"+g.id); const rb=s&&s.querySelector("[data-gs-retry]"); if(rb) rb.onclick=()=>{ paintBody(g,'<div class="gs-load"><div class="gs-spin"></div><p>Retrying '+esc(g.title)+'\u2026</p></div>'); runGroup(g,q,tok); }; } }
+async function runAll(q,t){ const jobs=GROUPS.map(g=>{ if(g.adult&&!ageOk()){ paintCount(g,[]); paintBody(g,lockHtml(g.title)); return null; } return runGroup(g,q,t); }); await Promise.all(jobs.filter(Boolean).map(p=>p.catch(()=>{}))); if(t!==tok) return; let hits=0,open=0; GROUPS.forEach(g=>{ const s=document.getElementById("gs-g-"+g.id); const n=s&&s.querySelector("[data-gs-n]"); const c=n&&parseInt(n.textContent,10); if(c>0){ hits+=c; open++; } }); const c=document.getElementById("gsCount"); if(c) c.textContent=q?(hits?hits+" hits in "+open+" sections":"No hits anywhere for \u201c"+q+"\u201d"):""; }
+function verifyAll(q){ ageRemember(); const t=++tok; GROUPS.forEach(g=>{ if(g.adult){ const s=document.getElementById("gs-g-"+g.id); if(s){ paintCount(g,[]); paintBody(g,'<div class="gs-load"><div class="gs-spin"></div><p>Searching '+esc(g.title)+'\u2026</p></div>'); } } }); runAll(q,t); }
+function route(qs){ const qp=qsParse(qs); const q=(qp.q||"").slice(0,60); const t=++tok; try{ document.querySelectorAll("video").forEach(v=>{ try{ v.pause(); }catch(e){} }); }catch(e){} viewEl().innerHTML=(window.ESM_Ads?window.ESM_Ads.slot("top"):"")
+ +'<nav class="bc"><a href="#/">Home</a><b>/</b><span>Global Search</span></nav>'
+ +'<div class="gs-wrap"><form class="gs-search" id="gsForm"><input id="gsQ" type="search" autocomplete="off" placeholder="Search all cinemas\u2026" value="'+esc(q)+'"><button type="submit">Go</button></form>'
+ +'<p class="gs-count" id="gsCount"></p>'
+ +(q?"":'<p class="gs-hint">One search across VMX, SineCenter, Movy, Rive, Atlantic, Rivo, BluRay7, MoviesNiPipay, Live TV, PinayClub18+, Eporner and SarapBby.</p>')
+ +GROUPS.map(g=>secShell(g,q)).join("")+"</div>";
+ try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
+ const f=document.getElementById("gsForm"), inp=document.getElementById("gsQ"); let deb=0;
+ if(f) f.addEventListener("submit",e=>{ e.preventDefault(); const v=(inp.value||"").trim().slice(0,60); location.hash="#/search"+(v?"?q="+enc(v):""); });
+ if(inp) inp.addEventListener("input",()=>{ clearTimeout(deb); deb=setTimeout(()=>{ const v=(inp.value||"").trim().slice(0,60); try{ history.replaceState(null,"","#/search"+(v?"?q="+enc(v):"")); }catch(e){} const nt=++tok; if(v) runAll(v,nt); else { const c=document.getElementById("gsCount"); if(c) c.textContent=""; } },600); });
+ viewEl().onclick=e=>{ const b=e.target&&e.target.closest?e.target.closest("[data-gs-verify]"):null; if(b){ e.preventDefault(); verifyAll(((document.getElementById("gsQ")||{}).value||"").trim().slice(0,60)); } };
+ if(q) runAll(q,t); }
+window.ESM_GS={route:route};
+})();
 
 /* boot runner (v39 fix): the app IIFE above stashes its first route() in window.__ESM_boot
    and it runs HERE — after the vendored livetv/rive modules register. A refresh on
