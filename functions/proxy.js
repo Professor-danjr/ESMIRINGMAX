@@ -1,6 +1,6 @@
 // Cloudflare Pages Function: GET /proxy?url=... -> proxies server-side (CORS/DNS-block bypass)
-// Allowed: bibamax.ph pages + movy catalog/images + movy api + krx18 catalog (same list as worker.js)
-const PROXY_OK = ["https://bibamax.ph/", "https://db.wecollege.net/", "https://api.wecollege.net/", "https://image.tmdb.org/", "https://krx18.com/", "https://moviesnipipay.me/"];
+// Allowed: bibamax.ph pages + movy catalog/images + movy api + krx18 catalog + sarapbby catalog/api (same list as worker.js)
+const PROXY_OK = ["https://bibamax.ph/", "https://db.wecollege.net/", "https://api.wecollege.net/", "https://image.tmdb.org/", "https://krx18.com/", "https://moviesnipipay.me/", "https://sarapbby.com/", "https://api.ytbvideoly.com/"];
 export async function onRequest(context) {
   const reqUrl = new URL(context.request.url);
   const target = reqUrl.searchParams.get("url") || "";
