@@ -472,9 +472,6 @@ function initTheme(){
   apply(cur);
 }
 window.addEventListener("hashchange",route);
-document.addEventListener("click",e=>{
-  const m=e.target.closest&&e.target.closest("#bxMobSearchBtn"); if(m){ document.getElementById("bxMobSearch").classList.toggle("open"); }
-});
 if(!location.hash||location.hash==="#") history.replaceState(null,"","#/");
 function interceptForms(){
   $$("#bxView form").forEach(f=>{
@@ -485,7 +482,7 @@ function interceptForms(){
   const origRender = renderMainDoc;
 }
 const _renderMainDoc = renderMainDoc;
-renderMainDoc = function(doc,path){ _renderMainDoc(doc,path); $$("#bxView form").forEach(f=>{ if(f.dataset.bxHooked) return; f.dataset.bxHooked="1"; f.addEventListener("submit",e=>{ e.preventDefault(); const fd=new FormData(f); const qs=new URLSearchParams(fd).toString(); const act=f.getAttribute("action")||path||"/"; go(act+(qs?"?"+qs:"")); }); }); const mi=document.getElementById("bxMobIn"); if(mi&&!mi.dataset.hooked){ mi.dataset.hooked="1"; mi.addEventListener("keydown",e=>{ if(e.key==="Enter"){ e.preventDefault(); go("/?s="+encodeURIComponent(mi.value.trim())); } }); } };
+renderMainDoc = function(doc,path){ _renderMainDoc(doc,path); $$("#bxView form").forEach(f=>{ if(f.dataset.bxHooked) return; f.dataset.bxHooked="1"; f.addEventListener("submit",e=>{ e.preventDefault(); const fd=new FormData(f); const qs=new URLSearchParams(fd).toString(); const act=f.getAttribute("action")||path||"/"; go(act+(qs?"?"+qs:"")); }); }); };
 initTheme(); initSearch(); initCinemaBar(); window.__ESM_boot = function(){ try{ route(); }catch(e){} }; // boot deferred: first route() runs at file end, after vendored modules register
 })();
 
