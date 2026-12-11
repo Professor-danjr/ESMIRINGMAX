@@ -266,27 +266,11 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/aim/"><img src="'+(window.ESM_AIM?window.ESM_AIM.art:"")+'" alt="Eporner"><span>EPORNER</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/sbb/"><img src="'+(window.ESM_SBB?window.ESM_SBB.art:"")+'" alt="SarapBby"><span>SARAPBBY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/hdh/"><img src="'+(window.ESM_HDH?window.ESM_HDH.art:"")+'" alt="MoviesHDHub"><span>MOVIESHDHUB</span><small>Tap to enter &rsaquo;</small></a>'+
-    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p><button id="gcHead" type="button" aria-label="Global Chat"><span>\uD83D\uDCAC</span><b id="gcUnread" hidden></b></button></div>';
+    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
   gateAgeDelegate(document.querySelector(".esm-gate"));
-  try{
-    const gh=document.getElementById("gcHead");
-    if(gh&&!gh.dataset.hbound){
-      gh.dataset.hbound="1";
-      let pos={s:"r",y:0.62};
-      try{ const p=JSON.parse(localStorage.getItem("esm_chat_head")||"null"); if(p&&(p.s==="l"||p.s==="r")&&p.y>0.05&&p.y<0.95) pos=p; }catch(e){}
-      const place=function(){ const W=window.innerWidth,H=window.innerHeight; gh.style.left=(pos.s==="l"?12:Math.max(12,W-68))+"px"; gh.style.top=Math.round(Math.min(Math.max(pos.y,0.08),0.9)*H)+"px"; };
-      place();
-      let down=false,moved=false,sx=0,sy=0,sl=0,st=0;
-      gh.addEventListener("pointerdown",function(e){ down=true; moved=false; sx=e.clientX; sy=e.clientY; const r=gh.getBoundingClientRect(); sl=r.left; st=r.top; gh.classList.add("drag"); try{ gh.setPointerCapture(e.pointerId); }catch(_){} });
-      gh.addEventListener("pointermove",function(e){ if(!down) return; const dx=e.clientX-sx,dy=e.clientY-sy; if(Math.abs(dx)+Math.abs(dy)>9) moved=true; if(moved){ gh.style.left=Math.min(Math.max(sl+dx,4),window.innerWidth-60)+"px"; gh.style.top=Math.min(Math.max(st+dy,4),window.innerHeight-60)+"px"; } });
-      const hup=function(){ if(!down) return; down=false; gh.classList.remove("drag"); if(!moved){ showChat(); return; } const r=gh.getBoundingClientRect(); const side=(r.left+r.width/2)<window.innerWidth/2?"l":"r"; pos={s:side,y:(r.top+r.height/2)/window.innerHeight}; try{ localStorage.setItem("esm_chat_head",JSON.stringify(pos)); }catch(_){} place(); };
-      gh.addEventListener("pointerup",hup);
-      gh.addEventListener("pointercancel",function(){ down=false; gh.classList.remove("drag"); place(); });
-    }
-    chatHeadBadge();
-  }catch(e){}
+  try{ ensureChatHead(); chatHeadBadge(); }catch(e){}
   try{ const gf=document.getElementById("esmGateSearch"); if(gf) gf.addEventListener("submit",e=>{ e.preventDefault(); const v=((document.getElementById("esmGateSearchIn")||{}).value||"").trim(); if(v) go("/search?q="+encodeURIComponent(v)); }); }catch(e){}
   if(gv !== "grid") gateCoverflow();
   // 18+ gates (club/mnp) are delegated on the gate root above (covers grid + all slider clones)
@@ -432,7 +416,7 @@ if(!document.getElementById("esmChatHeadCss")){ try{ const css=document.createEl
 "#gcWin #gcName{flex:0 1 84px}\n";
 document.head.appendChild(css); }catch(e){} }
 let chatTimer=0, chatTok=0, chatSending=false, chatPainted=false;
-function chatStop(){ chatTok++; try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){} try{ document.removeEventListener("keydown",chatKey); }catch(e){} try{ const w=document.getElementById("gcWinWrap"); if(w) w.remove(); }catch(e){} try{ const o=document.getElementById("gcSheetWrap"); if(o) o.remove(); }catch(e){} try{ const h=document.getElementById("gcHead"); if(h) h.style.display=""; }catch(e){} try{ document.body.style.overflow=""; }catch(e){} }
+function chatStop(){ chatTok++; try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){} try{ document.removeEventListener("keydown",chatKey); }catch(e){} try{ const w=document.getElementById("gcWinWrap"); if(w) w.remove(); }catch(e){} try{ const o=document.getElementById("gcSheetWrap"); if(o) o.remove(); }catch(e){} try{ const h=document.getElementById("gcHead"); if(h&&!document.fullscreenElement&&!document.webkitFullscreenElement) h.style.display=""; }catch(e){} try{ document.body.style.overflow=""; }catch(e){} }
 function chatKey(e){ try{ if(e&&e.key==="Escape"){ const c=document.getElementById("gcClose"); if(c) c.click(); } }catch(err){} }
 function chatCfg(){ try{ const s=window.ESM_STACK||{}; const u=String(s.SUPABASE_URL||"").trim().replace(/\/+$/,""); const k=String(s.SUPABASE_ANON_KEY||"").trim(); return (u&&k)?{url:u,key:k}:null; }catch(e){ return null; } }
 function chatH(cfg,json){ const h={"apikey":cfg.key,"Authorization":"Bearer "+cfg.key}; if(json) h["Content-Type"]="application/json"; return h; }
@@ -453,6 +437,36 @@ async function chatHeadBadge(){
 function chatName(){ try{ return localStorage.getItem("esm_chat_name")||""; }catch(e){ return ""; } }
 function chatNameSet(v){ try{ localStorage.setItem("esm_chat_name",v); }catch(e){} }
 function chatClock(ts){ try{ const d=new Date(ts); let h=d.getHours(); const m=d.getMinutes(); const ap=h>=12?"PM":"AM"; h=h%12||12; return h+":"+(m<10?"0":"")+m+" "+ap; }catch(e){ return ""; } }
+function chatHeadFsApply(){
+  try{
+    const fs=!!(document.fullscreenElement||document.webkitFullscreenElement);
+    const h=document.getElementById("gcHead"); if(!h) return;
+    if(fs){ try{ chatStop(); }catch(e){} h.style.display="none"; }
+    else if(!document.getElementById("gcWinWrap")){ h.style.display=""; }
+  }catch(e){}
+}
+if(!window.__gcFsBound){ try{ window.__gcFsBound=1; document.addEventListener("fullscreenchange",chatHeadFsApply); document.addEventListener("webkitfullscreenchange",chatHeadFsApply); }catch(e){} }
+function ensureChatHead(){
+  let gh=document.getElementById("gcHead");
+  if(!gh){
+    gh=document.createElement("button");
+    gh.id="gcHead"; gh.type="button"; gh.setAttribute("aria-label","Global Chat");
+    gh.innerHTML='<span>\uD83D\uDCAC</span><b id="gcUnread" hidden></b>';
+    document.body.appendChild(gh);
+    let pos={s:"r",y:0.62};
+    try{ const p=JSON.parse(localStorage.getItem("esm_chat_head")||"null"); if(p&&(p.s==="l"||p.s==="r")&&p.y>0.05&&p.y<0.95) pos=p; }catch(e){}
+    const place=function(){ try{ const W=window.innerWidth,H=window.innerHeight; gh.style.left=(pos.s==="l"?12:Math.max(12,W-68))+"px"; gh.style.top=Math.round(Math.min(Math.max(pos.y,0.08),0.9)*H)+"px"; }catch(e){} };
+    gh._place=place; place();
+    let down=false,moved=false,sx=0,sy=0,sl=0,st=0;
+    gh.addEventListener("pointerdown",function(e){ down=true; moved=false; sx=e.clientX; sy=e.clientY; try{ const r=gh.getBoundingClientRect(); sl=r.left; st=r.top; }catch(err){} gh.classList.add("drag"); try{ gh.setPointerCapture(e.pointerId); }catch(_){} });
+    gh.addEventListener("pointermove",function(e){ if(!down) return; const dx=e.clientX-sx,dy=e.clientY-sy; if(Math.abs(dx)+Math.abs(dy)>9) moved=true; if(moved){ try{ gh.style.left=Math.min(Math.max(sl+dx,4),window.innerWidth-60)+"px"; gh.style.top=Math.min(Math.max(st+dy,4),window.innerHeight-60)+"px"; }catch(err){} } });
+    const hup=function(){ if(!down) return; down=false; gh.classList.remove("drag"); if(!moved){ showChat(); return; } try{ const r=gh.getBoundingClientRect(); const side=(r.left+r.width/2)<window.innerWidth/2?"l":"r"; pos={s:side,y:(r.top+r.height/2)/window.innerHeight}; localStorage.setItem("esm_chat_head",JSON.stringify(pos)); }catch(_){} try{ place(); }catch(err){} };
+    gh.addEventListener("pointerup",hup);
+    gh.addEventListener("pointercancel",function(){ down=false; try{ gh.classList.remove("drag"); }catch(e){} try{ place(); }catch(err){} });
+    try{ window.addEventListener("resize",function(){ try{ if(gh._place&&!gh.classList.contains("drag")) gh._place(); }catch(e){} }); }catch(e){}
+  } else if(gh._place){ try{ gh._place(); }catch(e){} }
+  chatHeadFsApply();
+}
 function chatMsgHtml(m){ return '<div class="gc-msg"><div class="gc-meta"><b>'+esc(m.name)+'</b> \u00b7 '+esc(chatClock(m.ts))+'</div><div class="gc-text">'+esc(m.msg)+"</div></div>"; }
 async function chatFetch(cfg){
   const r=await fetch(cfg.url+"/rest/v1/global_chat?select=id,created_at,name,msg&order=created_at.asc&limit=100",{headers:chatH(cfg)});
@@ -520,6 +534,7 @@ async function showChat(){
 let navToken=0;
 async function route(){
   try{ chatStop(); }catch(e){}
+  try{ ensureChatHead(); }catch(e){}
   const t=++navToken; const path=hashPath().split("?")[0]||"/"; const qs=hashPath().includes("?")?hashPath().slice(hashPath().indexOf("?")):"";
   // Homepage IS the card chooser: every visit to "/" (no query) shows the gate.
   if((path==="/"||path==="")&&!qs){ renderGate(); return; }
