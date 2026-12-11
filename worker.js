@@ -186,7 +186,16 @@ function md5hex(str){
         h.set("content-type", "text/html; charset=utf-8");
         h.set("access-control-allow-origin", "*");
         h.set("cache-control", "no-store"); // html always fresh: phones pick up fixes on normal reload
-        return new Response(await resp.arrayBuffer(), { status: resp.status, headers: h });
+        let txt = await resp.text();
+        // v95: our index.html is a body fragment (no <head>/viewport) — phones then fall back
+        // to a ~980px desktop-width viewport ("naging desktop mode"). Wrap it in a proper
+        // document shell so the workers.dev link is mobile-correct like the perchance.org page.
+        if (!/<!doctype|<html/i.test(txt)) {
+          txt = '<!DOCTYPE html><html lang="tl"><head><meta charset="utf-8">' +
+            '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
+            "<title>ESMIRINGMAX</title></head><body>\n" + txt + "\n</body></html>";
+        }
+        return new Response(txt, { status: resp.status, headers: h });
       }
       if (url.searchParams.get("v")) {
         const h = new Headers(resp.headers); // versioned assets (?v=13) are immutable
