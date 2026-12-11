@@ -241,6 +241,7 @@ function gateView(){ try{ return localStorage.getItem("esm_gate_view") || "grid"
 function gateViewSet(v){ try{ localStorage.setItem("esm_gate_view", v); }catch(e){} }
 function gateAgeDelegate(root){ if(!root || root.dataset.ageBound) return; root.dataset.ageBound = "1"; root.addEventListener("click", e => { const a = e.target && e.target.closest ? e.target.closest('a[href="#/club/"]') : null; if(a && window.ESM_Club && window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); return; } const k = e.target && e.target.closest ? e.target.closest('a[href="#/mnp/"]') : null; if(k && window.ESM_MNP && window.ESM_MNP.gateEntry){ e.preventDefault(); window.ESM_MNP.gateEntry(); return; } const m = e.target && e.target.closest ? e.target.closest('a[href="#/aim/"]') : null; if(m && window.ESM_AIM && window.ESM_AIM.gateEntry){ e.preventDefault(); window.ESM_AIM.gateEntry(); return; } const sb = e.target && e.target.closest ? e.target.closest('a[href="#/sbb/"]') : null; if(sb && window.ESM_SBB && window.ESM_SBB.gateEntry){ e.preventDefault(); window.ESM_SBB.gateEntry(); } }); }
 function renderGate(){
+  try{ chatStop(); }catch(e){}
   destroyHls(); window.scrollTo({top:0}); setNav("/");
   const gv = gateView();
   const sineUrl=(((window.ESM_STACK||{}).SINE_URL)||"").trim();
@@ -265,10 +266,11 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/aim/"><img src="'+(window.ESM_AIM?window.ESM_AIM.art:"")+'" alt="Eporner"><span>EPORNER</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/sbb/"><img src="'+(window.ESM_SBB?window.ESM_SBB.art:"")+'" alt="SarapBby"><span>SARAPBBY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/hdh/"><img src="'+(window.ESM_HDH?window.ESM_HDH.art:"")+'" alt="MoviesHDHub"><span>MOVIESHDHUB</span><small>Tap to enter &rsaquo;</small></a>'+
-    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
+    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p><nav id="esmGateBar"><a href="#/chat"><span class="gb-ico">\uD83D\uDCAC</span><span>Global Chat</span></a></nav></div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
   gateAgeDelegate(document.querySelector(".esm-gate"));
+  try{ const ga=document.querySelector("#esmGateBar a"); if(ga&&!ga.dataset.chatBound){ ga.dataset.chatBound="1"; ga.addEventListener("click",function(e){ e.preventDefault(); showChat(); }); } }catch(e){}
   try{ const gf=document.getElementById("esmGateSearch"); if(gf) gf.addEventListener("submit",e=>{ e.preventDefault(); const v=((document.getElementById("esmGateSearchIn")||{}).value||"").trim(); if(v) go("/search?q="+encodeURIComponent(v)); }); }catch(e){}
   if(gv !== "grid") gateCoverflow();
   // 18+ gates (club/mnp) are delegated on the gate root above (covers grid + all slider clones)
@@ -365,9 +367,123 @@ function gateCoverflow(){
   setTimeout(paint,120);
 }
 
+// ---------- Global Chat (landing bottom bar > #/chat): max 12 shared messages.
+// Trim rule (user req): rows > 12 -> oldest auto-deleted, newest 4 stay.
+// Runs via SECURITY DEFINER trim_chat() rpc (see supabase-schema.sql) — no worker needed.
+// #esmGateBar is the extension slot for the future bottom-nav replacement.
+if(!document.getElementById("esmChatCss")){ try{ const st=document.createElement("style"); st.id="esmChatCss"; st.textContent=
+"body.gate-mode .bnav,body.chat-mode .bnav{display:none}\n"+
+"#esmGateBar{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;background:rgba(10,10,12,.94);border-top:1px solid rgba(255,255,255,.12);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);padding-bottom:env(safe-area-inset-bottom)}\n"+
+"#esmGateBar a{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;padding:12px 8px 11px;color:#fff;text-decoration:none;font-size:14px;font-weight:800}\n"+
+"#esmGateBar a:active{opacity:.7}\n"+
+".gb-ico{font-size:18px}\n"+
+".gc-wrap{max-width:640px;margin:0 auto;padding:12px 14px 28px}\n"+
+".gc-head{display:flex;align-items:center;gap:10px;padding:4px 0 8px}\n"+
+".gc-head b{font-size:17px}\n"+
+".gc-back{color:#d4d4d8;text-decoration:none;font-size:14px;font-weight:700}\n"+
+".gc-count{margin-left:auto;font-size:12px;color:#a1a1aa;font-weight:700}\n"+
+".gc-hint{font-size:12px;color:#a1a1aa;margin:0 0 10px}\n"+
+".gc-list{display:flex;flex-direction:column;gap:8px;min-height:180px}\n"+
+".gc-msg{background:#141419;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:8px 10px}\n"+
+".gc-meta{font-size:11px;color:#a1a1aa;margin-bottom:2px}\n"+
+".gc-meta b{color:#fff}\n"+
+".gc-text{font-size:14px;color:#f4f4f5;overflow-wrap:anywhere}\n"+
+".gc-empty,.gc-err{color:#a1a1aa;font-size:13px;padding:14px 4px}\n"+
+".gc-err{color:#fca5a5}\n"+
+".gc-form{display:flex;gap:8px;margin-top:12px}\n"+
+".gc-form input{background:#18181b;border:1px solid rgba(255,255,255,.14);border-radius:10px;color:#fff;padding:10px 12px;font-size:14px;min-width:0}\n"+
+"#gcName{flex:0 1 104px}\n"+
+"#gcMsg{flex:1}\n"+
+".gc-form button{background:#22c55e;border:0;border-radius:10px;color:#04120a;font-weight:800;padding:0 16px;font-size:14px;cursor:pointer}\n"+
+".gc-form button:disabled{opacity:.5}\n";
+document.head.appendChild(st); }catch(e){} }
+if(!document.getElementById("esmChatSheetCss")){ try{ const css=document.createElement("style"); css.id="esmChatSheetCss"; css.textContent=
+"#gcSheetWrap{position:fixed;inset:0;z-index:200}\n"+
+"#gcBack{position:absolute;inset:0;background:rgba(0,0,0,.62)}\n"+
+"#gcSheet{position:absolute;left:0;right:0;bottom:0;max-width:640px;margin:0 auto;max-height:86vh;max-height:86dvh;background:#101014;border:1px solid rgba(255,255,255,.14);border-bottom:0;border-radius:18px 18px 0 0;display:flex;flex-direction:column;padding:8px 14px calc(12px + env(safe-area-inset-bottom));transform:translateY(103%);transition:transform .28s ease}\n"+
+"#gcSheet.open{transform:none}\n"+
+".gc-grip{width:44px;height:5px;border-radius:3px;background:rgba(255,255,255,.28);margin:2px auto 6px;flex:0 0 auto}\n"+
+"#gcSheet .gc-list{overflow-y:auto;flex:1 1 auto}\n"+
+"#gcClose{margin-left:12px;background:#22232b;border:1px solid rgba(255,255,255,.16);color:#fff;border-radius:8px;font-size:16px;line-height:1;padding:4px 10px;cursor:pointer}\n";
+document.head.appendChild(css); }catch(e){} }
+let chatTimer=0, chatTok=0, chatSending=false, chatPainted=false;
+function chatStop(){ chatTok++; try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){} try{ document.removeEventListener("keydown",chatKey); }catch(e){} try{ const w=document.getElementById("gcSheetWrap"); if(w) w.remove(); }catch(e){} try{ document.body.style.overflow=""; }catch(e){} }
+function chatKey(e){ try{ if(e&&e.key==="Escape"){ const c=document.getElementById("gcClose"); if(c) c.click(); } }catch(err){} }
+function chatCfg(){ try{ const s=window.ESM_STACK||{}; const u=String(s.SUPABASE_URL||"").trim().replace(/\/+$/,""); const k=String(s.SUPABASE_ANON_KEY||"").trim(); return (u&&k)?{url:u,key:k}:null; }catch(e){ return null; } }
+function chatH(cfg,json){ const h={"apikey":cfg.key,"Authorization":"Bearer "+cfg.key}; if(json) h["Content-Type"]="application/json"; return h; }
+function chatName(){ try{ return localStorage.getItem("esm_chat_name")||""; }catch(e){ return ""; } }
+function chatNameSet(v){ try{ localStorage.setItem("esm_chat_name",v); }catch(e){} }
+function chatClock(ts){ try{ const d=new Date(ts); let h=d.getHours(); const m=d.getMinutes(); const ap=h>=12?"PM":"AM"; h=h%12||12; return h+":"+(m<10?"0":"")+m+" "+ap; }catch(e){ return ""; } }
+function chatMsgHtml(m){ return '<div class="gc-msg"><div class="gc-meta"><b>'+esc(m.name)+'</b> \u00b7 '+esc(chatClock(m.ts))+'</div><div class="gc-text">'+esc(m.msg)+"</div></div>"; }
+async function chatFetch(cfg){
+  const r=await fetch(cfg.url+"/rest/v1/global_chat?select=id,created_at,name,msg&order=created_at.asc&limit=100",{headers:chatH(cfg)});
+  if(r.status===404||r.status===400) throw new Error("no-table");
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  const rows=await r.json();
+  return (Array.isArray(rows)?rows:[]).slice(-12).map(x=>({id:x.id,ts:Date.parse(x.created_at)||0,name:String(x.name||"Guest").slice(0,20),msg:String(x.msg||"").slice(0,200)}));
+}
+async function chatTrim(cfg){ try{ await fetch(cfg.url+"/rest/v1/rpc/trim_chat",{method:"POST",headers:chatH(cfg,true),body:"{}"}); }catch(e){} }
+function chatPaint(items,err){
+  const box=document.getElementById("gcList"); if(!box) return;
+  const stick=(box.scrollTop+box.clientHeight)>(box.scrollHeight-120);
+  if(err==="no-table"){ box.innerHTML='<p class="gc-err">Chat table not ready yet. Run the <b>global_chat</b> block of supabase-schema.sql in Supabase SQL Editor, then reload this page.</p>'; }
+  else if(err){ box.innerHTML='<p class="gc-err">'+esc(err)+'</p>'; }
+  else if(!items.length){ box.innerHTML='<p class="gc-empty">No chats yet \u2014 be the first!</p>'; }
+  else{ box.innerHTML=items.map(chatMsgHtml).join(""); }
+  const c=document.getElementById("gcCount"); if(c) c.textContent=(!err&&items)?items.length+" / 12":"";
+  if(stick||!chatPainted){ try{ box.scrollTop=box.scrollHeight; }catch(e){} }
+  chatPainted=true;
+}
+async function chatRefresh(t){
+  const cfg=chatCfg(); if(!cfg){ chatPaint([],"Chat not configured."); return; }
+  try{ const items=await chatFetch(cfg); if(t!==chatTok) return; chatPaint(items,null); }
+  catch(e){ if(t!==chatTok) return; chatPaint([],(e&&e.message)==="no-table"?"no-table":("Chat load failed ("+((e&&e.message)||"network")+").")); }
+}
+async function showChat(){
+  const t=++chatTok;
+  try{ if(chatTimer){ clearInterval(chatTimer); chatTimer=0; } }catch(e){}
+  chatPainted=false; chatSending=false;
+  try{ document.body.style.overflow="hidden"; }catch(e){}
+  try{ const old=document.getElementById("gcSheetWrap"); if(old) old.remove(); }catch(e){}
+  try{ document.removeEventListener("keydown",chatKey); }catch(e){}
+  try{ document.addEventListener("keydown",chatKey); }catch(e){}
+  const wrap=document.createElement("div"); wrap.id="gcSheetWrap";
+  wrap.innerHTML='<div id="gcBack"></div><div id="gcSheet" role="dialog" aria-label="Global Chat"><div class="gc-grip"></div><div class="gc-head"><b>Global Chat</b><span class="gc-count" id="gcCount"></span><button type="button" id="gcClose" aria-label="Close">\u00D7</button></div>'+
+  '<p class="gc-hint">Max 12 chats \u2022 pag lumagpas, auto-delete ang luma \u2014 4 bago ang matitira.</p>'+
+  '<div class="gc-list" id="gcList"><p class="gc-empty">Loading\u2026</p></div>'+
+  '<form class="gc-form" id="gcForm"><input id="gcName" maxlength="20" placeholder="Name" autocomplete="off" value="'+esc(chatName())+'"><input id="gcMsg" maxlength="200" placeholder="Type a message\u2026" autocomplete="off"><button type="submit" id="gcSend">Send</button></form></div>';
+  document.body.appendChild(wrap);
+  requestAnimationFrame(function(){ requestAnimationFrame(function(){ const sh=document.getElementById("gcSheet"); if(sh) sh.classList.add("open"); }); });
+  const close=function(){ if(t!==chatTok) return; if(location.hash==="#/chat"||location.hash==="#/chat/"){ location.hash="#/"; } else { chatStop(); } };
+  const back=document.getElementById("gcBack"), x=document.getElementById("gcClose");
+  if(back) back.onclick=close;
+  if(x) x.onclick=close;
+  const form=document.getElementById("gcForm"), nm=document.getElementById("gcName"), mi=document.getElementById("gcMsg"), btn=document.getElementById("gcSend");
+  if(form) form.onsubmit=function(ev){
+    ev.preventDefault(); if(chatSending) return;
+    const msg=(mi?mi.value:"").trim().slice(0,200); if(!msg) return;
+    let name=(nm?nm.value:"").trim().slice(0,20);
+    if(!name){ name="Guest"+Math.floor(1000+Math.random()*9000); if(nm) nm.value=name; }
+    chatNameSet(name); chatSending=true; if(btn) btn.disabled=true;
+    const cfg=chatCfg();
+    if(!cfg){ chatPaint([],"Chat not configured."); chatSending=false; if(btn) btn.disabled=false; return; }
+    fetch(cfg.url+"/rest/v1/global_chat",{method:"POST",headers:chatH(cfg,true),body:JSON.stringify({name:name,msg:msg})}).then(async function(r){
+      if(!r.ok) throw new Error("Send failed ("+r.status+")");
+      if(mi) mi.value="";
+      await chatTrim(cfg);
+      await chatRefresh(t);
+      chatSending=false; if(btn) btn.disabled=false;
+    }).catch(function(e){ if(t===chatTok){ const m=(e&&e.message)||"Send failed."; chatPaint([],/404/.test(m)?"no-table":m); } chatSending=false; if(btn) btn.disabled=false; });
+  };
+  await chatRefresh(t);
+  const cfg0=chatCfg(); if(cfg0) chatTrim(cfg0);
+  try{ if(chatTimer){ clearInterval(chatTimer); } chatTimer=setInterval(function(){ if(document.hidden) return; chatRefresh(t); },3000); }catch(e){}
+}
+
 // ---------- Router ----------
 let navToken=0;
 async function route(){
+  try{ chatStop(); }catch(e){}
   const t=++navToken; const path=hashPath().split("?")[0]||"/"; const qs=hashPath().includes("?")?hashPath().slice(hashPath().indexOf("?")):"";
   // Homepage IS the card chooser: every visit to "/" (no query) shows the gate.
   if((path==="/"||path==="")&&!qs){ renderGate(); return; }
@@ -395,6 +511,8 @@ async function route(){
   if(path==="/sbb"||path.startsWith("/sbb/")){ if(needMod(window.ESM_SBB,path,"src/app.js (SBB section)")) return; window.ESM_SBB.route(path,qs); return; }
   // HDH (MoviesHDHub: movieshdhub.com clone, movies only, Server 6 default)
   if(path==="/hdh"||path.startsWith("/hdh/")){ if(needMod(window.ESM_HDH,path,"src/app.js (HDH section)")) return; window.ESM_HDH.route(path,qs); return; }
+  // Global Chat (landing bottom bar replacement)
+  if(path==="/chat"||path.startsWith("/chat/")){ renderGate(); showChat(); return; }
   // PinayClub18+ (manual uploads)
   if(path==="/club"||path.startsWith("/club/")){ if(needMod(window.ESM_Club,path,"src/club.js")) return; window.ESM_Club.route(path); return; }
   // Hidden owner visitor-log list (unlinked #/owner/ route, not in any nav)
@@ -437,6 +555,8 @@ function setNav(path){
   document.body.classList.toggle("sb-mode", path==="/sbb"||path.startsWith("/sbb/"));
   document.body.classList.toggle("gs-mode", path==="/search"||path==="/search/");
   document.body.classList.toggle("hd-mode", path==="/hdh"||path.startsWith("/hdh/"));
+  document.body.classList.toggle("gate-mode", path==="/");
+  document.body.classList.toggle("chat-mode", path==="/chat"||path.startsWith("/chat/"));
   $$("[data-nav]").forEach(a=>{
     const p=a.getAttribute("href").slice(1);
     const on = p==="/" ? (path==="/") : path.startsWith(p);

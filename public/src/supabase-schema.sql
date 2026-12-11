@@ -98,3 +98,31 @@ create policy "aim anon insert" on public.aim_vids
 -- storage: reuse the club-media bucket (its anon-upload policy is bucket-wide,
 -- no path restriction) — AIM files live under the aim/ prefix. No new bucket.
 -- Owner delete: POST /club-delete {token, scope:"aim", id} (worker.js).
+
+-- Global Chat (landing bottom bar > #/chat/): max 12 shared messages.
+-- Trim rule: rows > 12 -> oldest auto-deleted, newest 4 stay.
+-- NO worker needed: anon may INSERT + SELECT; trimming runs inside the
+-- SECURITY DEFINER function trim_chat() (bypasses RLS, callable by anon).
+-- The app calls it after every send + on chat open. RUN THIS in SQL Editor.
+create table if not exists public.global_chat (
+  id bigint generated always as identity primary key,
+  created_at timestamptz not null default now(),
+  name text not null default 'Guest' check (char_length(name) between 1 and 20),
+  msg text not null default '' check (char_length(msg) between 1 and 200)
+);
+alter table public.global_chat enable row level security;
+drop policy if exists "chat public read" on public.global_chat;
+create policy "chat public read" on public.global_chat
+  for select to anon using (true);
+drop policy if exists "chat anon insert" on public.global_chat;
+create policy "chat anon insert" on public.global_chat
+  for insert to anon with check (char_length(name) between 1 and 20 and char_length(msg) between 1 and 200);
+create or replace function public.trim_chat() returns void
+  language plpgsql security definer set search_path = public as $$
+begin
+  if (select count(*) from public.global_chat) > 12 then
+    delete from public.global_chat
+    where id not in (select id from public.global_chat order by created_at desc, id desc limit 4);
+  end if;
+end; $$;
+grant execute on function public.trim_chat() to anon;
