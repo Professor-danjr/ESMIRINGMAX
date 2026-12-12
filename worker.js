@@ -178,7 +178,7 @@ export default {
           return ju({ ok:true });
         }
         return ju({ ok:false, error:"bad action" }, 400);
-      }catch(e){ return ju({ ok:false, error:"upload relay failed" }, 502); }
+      }catch(e){ return ju({ ok:false, error:"upload relay failed: "+String((e&&e.message)||e).slice(0,200) }, 502); }
     }
     // R2 presigned upload URLs: GET /club-sign?post=&i=&name=&type=&size=
     // Secrets (never in source): R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY
