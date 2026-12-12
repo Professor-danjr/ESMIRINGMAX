@@ -1,7 +1,7 @@
 $meta
   title = ESMIRINGMAX - Movies, Shows & Vertical Shorts HD
   description = Manood ng FREE Vivamax Movies, Pinoy Shows, at 9:16 Vertical Shorts HD.
-  image = https://user.uploads.dev/file/067edf0cd8b9090aacc19b8034a01f02.png
+  image = https://user.uploads.dev/file/ae25156733e69e20668e0a62a89b8c16.png
   icon = https://user.uploads.dev/file/067edf0cd8b9090aacc19b8034a01f02.png
 
 superFetch = {import:super-fetch-plugin}
