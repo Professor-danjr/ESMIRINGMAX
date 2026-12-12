@@ -5,11 +5,22 @@
   const cfg = () => (window.ESM_STACK && window.ESM_STACK.ADS) || {};
   const codeFor = (name) => (cfg()[name] || "").trim();
   const has = (name) => !!codeFor(name);
+  // Each slot runs its ad code inside its OWN srcdoc document, so two slots on
+  // one page can never steal each other's loader (shared atOptions global,
+  // currentScript/last-script targeting, run-once guards) - top + bottom
+  // always render side by side. No scripts run in the main page anymore.
+  const DIM = { top: [320, 50], bottom: [320, 50], player: [300, 250], sticky: [320, 50] };
+  function escAttr(s) { return String(s).replace(/&/g, "&amp;").replace(/"/g, "&quot;"); }
   function slot(name) {
     if (!has(name)) return "";
+    const d = DIM[name] || [320, 50];
+    const doc = '<!DOCTYPE html><html><head><meta charset="utf-8">'
+      + '<meta name="viewport" content="width=device-width,initial-scale=1">'
+      + '<style>html,body{margin:0;padding:0;background:transparent}body{display:flex;justify-content:center;align-items:flex-start}</style>'
+      + '</head><body>' + codeFor(name) + '</body></html>';
     return '<div class="esm-ad" data-ad="' + name + '">'
       + '<span class="esm-ad-tag">Advertisement</span>'
-      + '<div class="esm-ad-body">' + codeFor(name) + "</div></div>";
+      + '<div class="esm-ad-body"><iframe srcdoc="' + escAttr(doc) + '" width="' + d[0] + '" height="' + d[1] + '" frameborder="0" scrolling="no" style="border:0"></iframe></div></div>';
   }
   // Scripts added via innerHTML never execute \u2014 re-create them so ad tags run.
   function activate(root) {
