@@ -57,6 +57,7 @@ Option B — Perchance hosting:
 - CLUB_OWNER_TOKEN (owner delete code), SUPABASE_URL, SUPABASE_SERVICE_KEY (server-side delete)
 - R2 setup (one time, no secrets): Worker Settings > Bindings > Add > R2 Bucket > variable name R2B > select esmiringmax-media (also declared in wrangler.toml so repo deploys keep it). Client auto-uses it. Keep ONE public text var R2_PUBLIC_URL (needed so deletes can map old absolute URLs to keys). The old R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET vars are legacy fallback only (presigned PUT path).
 - R2 uploads v109+: one-shot direct PUT (?action=direct, <=95MB, most uploads).
+- Owner-only uploads (quota/cost control): the Upload page hides its form until the owner code is entered, and the Worker rejects every /club-upload + /club-sign call without the x-owner header (401 "owner only"). Delete + migrate + R2 self-test were already owner-gated. Only the owner can spend R2/Supabase quota now.
 - R2 big files v110+: 95MB..500MB videos are sliced into 80MB chunks
   (?action=chunk, one R2 object per chunk), sealed with a manifest
   (?action=finish), and played back through GET /club-stream (Range

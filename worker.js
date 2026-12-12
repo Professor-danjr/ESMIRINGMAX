@@ -133,6 +133,11 @@ export default {
         const B = env && env.R2B;
         const action = String(url.searchParams.get("action")||"");
         if(action === "ping") return ju({ ok:true, binding: !!B, proto: (B && B.constructor && B.constructor.name)||typeof B, hasCreate: !!(B&&B.createMultipartUpload), hasPart: !!(B&&B.uploadPart), hasComplete: !!(B&&B.completeMultipartUpload), hasPut: !!(B&&B.put) });
+        // Owner-only uploads (avoid quota abuse/charges): every relay action
+        // except ping needs the owner code in the x-owner header. The Upload
+        // page also hides its form from non-owners — this is the server lock.
+        const wantUp = (env && env.CLUB_OWNER_TOKEN) || "";
+        if(!wantUp || String(request.headers.get("x-owner")||"") !== wantUp) return ju({ ok:false, error:"owner only (log in as owner)" }, 401);
         if(!B) return ju({ ok:false, error:"no R2 binding (Worker Settings > Bindings > add R2 bucket as R2B)" }, 501);
         if(action === "start"){
           let body = null; try{ body = await request.json(); }catch(e){ return ju({ ok:false, error:"bad request" }, 400); }
@@ -220,7 +225,8 @@ export default {
           const parts = [];
           let sum = 0;
           for(const c of chunks){
-            const n = (+((c&&c.n)||-1))|0, s = (+((c&&c.size)||0))|0;
+            const n = (c && (c.n === 0 || c.n)) ? (+c.n)|0 : -1;
+            const s = (c && (c.size === 0 || c.size)) ? (+c.size)|0 : 0;
             if(n < 0 || n > 15 || !(s > 0) || s > 90*1024*1024) return ju({ ok:false, error:"bad chunk entry" }, 400);
             const key = fid+"/c"+n;
             let hd = null; try{ hd = await B.head(key); }catch(e){}
@@ -311,10 +317,13 @@ export default {
       }catch(e){ return fail("stream failed: "+String((e&&e.message)||e).slice(0,160), 502); }
     }
     // R2 presigned upload URLs: GET /club-sign?post=&i=&name=&type=&size=
+    // Owner-only (same reason as /club-upload): needs x-owner header.
     // Secrets (never in source): R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY
     // (+ R2_ENDPOINT / R2_BUCKET / R2_PUBLIC_URL) as Worker env vars.
     if (url.pathname === "/club-sign" && request.method === "GET") {
       const fail = (msg, code) => new Response(JSON.stringify({ ok:false, error: msg }), { status: code||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      const wantS = (env && env.CLUB_OWNER_TOKEN) || "";
+      if(!wantS || String(request.headers.get("x-owner")||"") !== wantS) return fail("owner only (log in as owner)", 401);
       try{
         const R2E = String((env&&env.R2_ENDPOINT)||"").replace(/\/+$/,"");
         const host = R2E.replace(/^https?:\/\//i,"").split("/")[0];
@@ -492,6 +501,55 @@ export default {
         if(!dr.ok) return deny("row delete failed ("+dr.status+")", 502);
         return done({ files: prefixes.length, r2: r2nClub });
       }catch(e){ return deny("delete failed", 502); }
+    }
+    // Owner-only migration helper: PATCH one club_posts row's media JSON so
+    // old Supabase-hosted files point at their new R2 homes. Used by the Owner
+    // page "Move old files to R2" tool (which downloads each Supabase file and
+    // re-uploads it through the binding, then calls here per post).
+    // Only R2/stream URLs are accepted as replacements — never other hosts.
+    // Secrets (never in source): CLUB_OWNER_TOKEN + SUPABASE_SERVICE_KEY (+ SUPABASE_URL).
+    if (url.pathname === "/club-migrate" && request.method === "POST") {
+      const deny = (msg, status) => new Response(JSON.stringify({ ok:false, error: msg }), { status: status||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      const done = (obj) => new Response(JSON.stringify(Object.assign({ ok:true }, obj||{})), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      let body = null;
+      try{ body = await request.json(); }catch(e){ return deny("bad request", 400); }
+      const want = (env && env.CLUB_OWNER_TOKEN) || "";
+      if(!want || String((body&&body.token)||"") !== want) return deny("wrong owner code", 401);
+      const id = String((body&&body.id)||"");
+      if(!/^[A-Za-z0-9]{1,64}$/.test(id)) return deny("bad id", 400);
+      const media = Array.isArray(body&&body.media) ? body.media : null;
+      if(!media || !media.length || media.length > 20) return deny("bad media", 400);
+      const RPUB = String((env&&env.R2_PUBLIC_URL)||"").replace(/\/+$/,"");
+      if(!RPUB) return deny("server missing R2_PUBLIC_URL", 500);
+      const clean = [];
+      for(const m of media){
+        const nm = String((m&&m.name)||"file").slice(0,80);
+        const tp = String((m&&m.type)||"");
+        const sz = (+((m&&m.size)||0))|0;
+        const u = String((m&&m.url)||"");
+        if(!/^(image\/(jpeg|png|webp|gif)|video\/[a-z0-9.+-]+)$/i.test(tp)) return deny("bad type", 400);
+        if(!(sz >= 0) || sz > 500*1024*1024) return deny("bad size", 400);
+        const okR2 = u.indexOf(RPUB+"/") === 0;
+        const okStream = /^\/club-stream\?key=[A-Za-z0-9_]{1,80}%2Fmanifest\.json$/.test(u) || /^\/club-stream\?key=[A-Za-z0-9_]{1,80}\/manifest\.json$/.test(u);
+        if(!okR2 && !okStream) return deny("bad url (R2/stream only)", 400);
+        clean.push({ name:nm, type:tp, size:sz, url:u });
+      }
+      const SURL = String((env&&env.SUPABASE_URL)||"").replace(/\/+$/,"");
+      const SKEY = String((env&&env.SUPABASE_SERVICE_KEY)||"");
+      if(!SURL || !SKEY) return deny("server not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY)", 500);
+      try{
+        const pr = await fetch(SURL+"/rest/v1/club_posts?select=id&id=eq."+encodeURIComponent(id),
+          { headers: { "apikey": SKEY, "Authorization": "Bearer "+SKEY } });
+        if(!pr.ok) return deny("post lookup failed ("+pr.status+")", 502);
+        const rows = await pr.json();
+        if(!rows || !rows[0]) return deny("post not found", 404);
+        const ur = await fetch(SURL+"/rest/v1/club_posts?id=eq."+encodeURIComponent(id), {
+          method: "PATCH",
+          headers: { "apikey": SKEY, "Authorization": "Bearer "+SKEY, "Content-Type": "application/json", "Prefer": "return=minimal" },
+          body: JSON.stringify({ media: clean }) });
+        if(!ur.ok) return deny("row update failed ("+ur.status+")", 502);
+        return done({ updated: 1, files: clean.length });
+      }catch(e){ return deny("migrate failed", 502); }
     }
 // compact MD5 (ASCII input; verified against reference vectors)
 function md5hex(str){

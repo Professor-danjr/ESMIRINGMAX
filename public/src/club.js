@@ -65,6 +65,12 @@ function sbErrMsg(t){
   t = String(t).replace(/\s+/g," ").trim().slice(0,180);
   return t || "check bucket + policies";
 }
+// Upload calls all carry the owner code (x-owner header): the Worker rejects
+// non-owners with 401, so only the owner can spend R2 quota. upErrDeny turns
+// any such rejection into a plain "log in as owner" message.
+function upHdr(ct){ const h = { "x-owner": ownerTok()||"" }; h["Content-Type"] = ct||"application/json"; return h; }
+function upOwnerErr(st, j){ return st === 401 || String((j&&j.error)||"").indexOf("owner only") === 0; }
+function upErrDeny(st, j, fallback){ if(upOwnerErr(st, j)) return new Error("Owner-only upload (log in as owner first)."); return new Error(fallback+" ("+st+": "+((j&&j.error)||"unknown")+")."); }
 async function sbInsert(cfg, post){
   const r = await fetch(cfg.url+"/rest/v1/club_posts", {
     method: "POST", headers: sbH(cfg, true),
@@ -413,7 +419,9 @@ function showOwner(){
       ? '<div class="bx-note" id="cbOwnerMsg"><p>Owner mode is ON on this device. You will see Delete on shared posts.</p></div>'+
         '<button class="sn-watch" id="cbOwnerOut" style="border:0;cursor:pointer;display:block;width:100%">Log out (this device)</button>'+
         '<button class="sn-watch" id="cbR2Test" style="border:0;cursor:pointer;display:block;width:100%;margin-top:8px">Test R2 connection (shows exact error)</button>'+
-        '<div class="bx-note" id="cbR2Out" hidden></div>'
+        '<div class="bx-note" id="cbR2Out" hidden></div>'+
+        '<button class="sn-watch" id="cbMig" style="border:0;cursor:pointer;display:block;width:100%;margin-top:8px">Move old Supabase files to R2</button>'+
+        '<div class="bx-note" id="cbMigOut" hidden></div>'
       : '<label class="cb-lbl" for="cbOwnerIn">Owner code</label>'+
         '<input class="cb-input" id="cbOwnerIn" type="password" autocomplete="off" placeholder="paste owner code">'+
         '<div class="bx-note" id="cbOwnerMsg" hidden></div>'+
@@ -439,6 +447,73 @@ function showOwner(){
     rt.disabled = false;
   };
   const go = document.getElementById("cbOwnerGo");
+  // One-tap migration: downloads each old Supabase-hosted file and re-uploads
+  // it to R2 (same binding paths as normal uploads), then points the post row
+  // at the new R2 URLs via owner-gated /club-migrate. Already-moved files are
+  // skipped, so it is safe to re-run. Nothing is deleted from Supabase here —
+  // after verifying, empty the club-media bucket in the Supabase dashboard.
+  const mg = document.getElementById("cbMig");
+  if(mg) mg.onclick = async ()=>{
+    const box = document.getElementById("cbMigOut");
+    const sb = sbCfg(), r2 = r2Cfg();
+    box.hidden = false;
+    if(!sb){ box.innerHTML = '<p class="bx-warn">Shared board not configured.</p>'; return; }
+    if(!r2){ box.innerHTML = '<p class="bx-warn">R2 not configured (R2_PUBLIC_URL missing). Push the latest ZIP first, then retry.</p>'; return; }
+    if(!await r2BindingPing()){ box.innerHTML = '<p class="bx-warn">Worker has no R2 binding yet (Worker Settings > Bindings > R2 bucket R2B), then Deploy + retry.</p>'; return; }
+    mg.disabled = true;
+    const say = html=>{ box.innerHTML = html; };
+    window.ESM_MIG_STOP = false;
+    say('<p class="mut">Scanning board… <button type="button" id="cbMigStop">Stop</button></p>');
+    const st = document.getElementById("cbMigStop");
+    if(st) st.onclick = ()=>{ window.ESM_MIG_STOP = true; };
+    try{
+      const posts = await sbList(sb);
+      const sbPref = sb.url+"/storage/v1/object/public/club-media/";
+      let need = 0;
+      posts.forEach(p=>{ (p.files||[]).forEach(f=>{ if(f.url && f.url.indexOf(sbPref) === 0) need++; }); });
+      if(!need){ say('<p>Moved 0 files — everything is already on R2. Nothing left to do.</p>'); mg.disabled = false; return; }
+      let done = 0, movedPosts = 0, movedFiles = 0, failed = 0;
+      const fails = [];
+      const paint = (label)=>{ say('<p class="mut">File '+(done+1)+'/'+need+' — '+esc(label)+'</p><p class="mut"><button type="button" id="cbMigStop2">Stop (finishes current file)</button></p>'); const s2 = document.getElementById("cbMigStop2"); if(s2) s2.onclick = ()=>{ window.ESM_MIG_STOP = true; }; };
+      for(const p of posts){
+        if(window.ESM_MIG_STOP) break;
+        const idxs = [];
+        (p.files||[]).forEach((f,i)=>{ if(f.url && f.url.indexOf(sbPref) === 0) idxs.push(i); });
+        if(!idxs.length) continue;
+        const fresh = p.files.slice();
+        let touched = false;
+        for(const i of idxs){
+          if(window.ESM_MIG_STOP) break;
+          const f = p.files[i];
+          paint((p.title||"post")+" / "+(f.name||"file"));
+          try{
+            const dr = await fetch(f.url);
+            if(!dr.ok) throw new Error("download failed ("+dr.status+")");
+            const blob = await dr.blob();
+            const c2 = { no:false, abort:null };
+            const url = await r2UploadSmart(r2, "mig"+p.id, i, blob, f.name, blob.type||f.type, ()=>{}, c2);
+            fresh[i] = { name:f.name, type:blob.type||f.type, size:blob.size||0, url:url };
+            touched = true; movedFiles++;
+          }catch(e){ failed++; if(fails.length < 8) fails.push((p.title||"post")+" / "+(f.name||"file")+": "+((e&&e.message)||e)); }
+          done++;
+        }
+        if(touched && !window.ESM_MIG_STOP){
+          const mr = await fetch("/club-migrate", { method:"POST", headers:{ "Content-Type":"application/json" },
+            body: JSON.stringify({ token: ownerTok(), id: p.id,
+              media: fresh.map(x=>({ name:x.name, type:x.type, size:x.size, url:x.url })) }) });
+          let mj = null; try{ mj = await mr.json(); }catch(e){}
+          if(mr.status === 401) throw new Error("Wrong owner code (log out + log in again).");
+          if(!mr.ok || !mj || !mj.ok) throw new Error("Row update failed: "+((mj&&mj.error)||mr.status));
+          movedPosts++;
+        }
+      }
+      let html = '<p><b>Done:</b> '+movedFiles+' file(s) moved in '+movedPosts+' post(s).'+(failed ? ' <b>'+failed+' failed.</b>' : '')+(window.ESM_MIG_STOP ? ' (stopped by you)' : '')+'</p>';
+      if(fails.length) html += '<p class="bx-warn">'+fails.map(esc).join("<br>")+'</p>';
+      if(!failed && !window.ESM_MIG_STOP) html += '<p class="mut">Open a few posts to verify they still play, then empty the club-media bucket in the Supabase dashboard (Storage) to free the space. Re-running this tool later moves nothing (already-moved files are skipped).</p>';
+      say(html);
+    }catch(e){ say('<p class="bx-warn">Migration stopped: '+esc((e&&e.message)||e)+'</p>'); }
+    mg.disabled = false;
+  };
   if(go) go.onclick = async ()=>{
     const inp = document.getElementById("cbOwnerIn"); const msg = document.getElementById("cbOwnerMsg");
     const t = ((inp&&inp.value)||"").trim();
@@ -454,6 +529,28 @@ function showOwner(){
 function showUpload(){
   const sb = sbCfg();
   const r2 = r2Cfg();
+  // Owner-only uploads (quota/cost control): the form is hidden until the
+  // owner code is entered. The Worker also rejects non-owner relay calls.
+  if(!ownerMode()){
+    viewEl().innerHTML = adsTop()+cinemaBar()+
+      '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Upload</span></nav>'+
+      '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Owner only — enter the owner code to upload.</p></section>'+
+      '<section class="cb-form">'+
+      '<label class="cb-lbl" for="cbUpCode">Owner code</label>'+
+      '<input class="cb-input" id="cbUpCode" type="password" autocomplete="off" placeholder="paste owner code">'+
+      '<div class="bx-note" id="cbUpMsg" hidden></div>'+
+      '<button class="sn-watch" id="cbUpGo" style="border:0;cursor:pointer;display:block;width:100%">Unlock upload</button>'+
+      '</section>';
+    activateAds();
+    document.getElementById("cbUpGo").onclick = async ()=>{
+      const inp = document.getElementById("cbUpCode"), msg = document.getElementById("cbUpMsg");
+      const t = ((inp&&inp.value)||"").trim();
+      if(!t){ msg.hidden = false; msg.innerHTML = '<p class="bx-warn">Type the owner code first.</p>'; return; }
+      try{ await ownerCheck(t); ownerSave(t); showUpload(); }
+      catch(e){ msg.hidden = false; msg.innerHTML = '<p class="bx-warn">'+esc((e&&e.message)||"Check failed.")+'</p>'; }
+    };
+    return;
+  }
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Upload</span></nav>'+
     '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Photos & videos \u2022 '+(sb?("shared board"+(r2?" (R2 storage)":"")+ " \u2022 everyone sees it"):"saved on this device")+' \u2022 time auto-recorded</p></section>'+
@@ -598,10 +695,11 @@ function r2UploadXHR(r2, postId, i, blob, name, type, onFrac, cancelled){
       const q = location.origin+"/club-sign?post="+encodeURIComponent(postId)+"&i="+encodeURIComponent(String(i))
         +"&name="+encodeURIComponent(String(name||"file"))+"&type="+encodeURIComponent(ctype)
         +"&size="+encodeURIComponent(String((blob&&blob.size)||0));
-      const r = await fetch(q);
+      const r = await fetch(q, { headers:{ "x-owner": ownerTok()||"" } });
       st = r.status;
       s = await r.json().catch(()=>null);
     }catch(e){ s = null; }
+    if(upOwnerErr(st, s)) throw new Error("Owner-only upload (log in as owner first).");
     if(!s || !s.putUrl || !s.publicUrl) throw new Error("R2 upload not ready (sign "+st+"). Finish Worker env vars + bucket CORS, then retry.");
     return s;
   })();
@@ -663,7 +761,7 @@ function r2BigUpload(postId, i, blob, name, type, onFrac, cancelled){
   const fid = String(postId)+"_"+String(i)+"_"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
   const n = Math.max(1, Math.ceil(size/BIG_CHUNK));
   const parts = [];
-  const cleanup = ()=>{ try{ fetch(location.origin+"/club-upload?action=abortbig&fid="+encodeURIComponent(fid)); }catch(e){} };
+  const cleanup = ()=>{ try{ fetch(location.origin+"/club-upload?action=abortbig&fid="+encodeURIComponent(fid), { headers:{ "x-owner": ownerTok()||"" } }); }catch(e){} };
   return new Promise((resolve, reject)=>{
     let cn = 0, doneBytes = 0, cur = null;
     cancelled.abort = ()=>{ try{ if(cur) cur.abort(); }catch(e){} };
@@ -672,13 +770,13 @@ function r2BigUpload(postId, i, blob, name, type, onFrac, cancelled){
       if(cancelled.no){ fail("cancelled"); return; }
       if(cn >= n){
         cancelled.abort = null;
-        fetch(location.origin+"/club-upload?action=finish", { method:"POST", headers:{ "Content-Type":"application/json" },
+        fetch(location.origin+"/club-upload?action=finish", { method:"POST", headers:upHdr(),
           body: JSON.stringify({ fid:fid, post:String(postId), name:String(name||"file"), type:ctype, total:size, chunks:parts }) })
-        .then(r=>r.json().catch(()=>null)).then(j=>{
-          if(j && j.ok && j.key){
+        .then(r=>r.json().catch(()=>null).then(j=>({ st:r.status, j:j }))).then(o=>{
+          if(o.j && o.j.ok && o.j.key){
             if(onFrac){ try{ onFrac(1); }catch(err){} }
-            resolve("/club-stream?key="+encodeURIComponent(j.key));
-          }else fail("R2 finalize failed: "+((j&&j.error)||"unknown"));
+            resolve("/club-stream?key="+encodeURIComponent(o.j.key));
+          }else fail(upOwnerErr(o.st, o.j) ? "Owner-only upload (log in as owner first)." : "R2 finalize failed ("+o.st+": "+((o.j&&o.j.error)||"unknown")+").");
         }).catch(e=>fail("R2 finalize failed: "+((e&&e.message)||e)));
         return;
       }
@@ -686,6 +784,7 @@ function r2BigUpload(postId, i, blob, name, type, onFrac, cancelled){
       const xhr = new XMLHttpRequest(); cur = xhr;
       const q = "fid="+encodeURIComponent(fid)+"&cn="+cn+"&type="+encodeURIComponent(ctype)+"&size="+size;
       xhr.open("POST", location.origin+"/club-upload?action=chunk&"+q);
+      xhr.setRequestHeader("x-owner", ownerTok()||"");
       xhr.upload.onprogress = e=>{ if(e.lengthComputable && onFrac){ try{ onFrac((doneBytes+e.loaded)/size); }catch(err){} } };
       xhr.onload = ()=>{
         cur = null;
@@ -695,7 +794,8 @@ function r2BigUpload(postId, i, blob, name, type, onFrac, cancelled){
           doneBytes = b; cn++;
           if(onFrac){ try{ onFrac(doneBytes/size); }catch(err){} }
           step();
-        }else fail("R2 chunk "+(cn+1)+"/"+n+" failed ("+xhr.status+": "+((j&&j.error)||"unknown")+").");
+        }else if(upOwnerErr(xhr.status, j)) fail("Owner-only upload (log in as owner first).");
+        else fail("R2 chunk "+(cn+1)+"/"+n+" failed ("+xhr.status+": "+((j&&j.error)||"unknown")+").");
       };
       xhr.onerror = ()=>{ cur = null; fail("Network error during R2 upload."); };
       xhr.onabort = ()=>{ cur = null; fail("cancelled"); };
@@ -717,6 +817,7 @@ function r2DirectUpload(postId, i, blob, name, type, onFrac, cancelled){
     const xhr = new XMLHttpRequest();
     cancelled.abort = ()=>{ try{ xhr.abort(); }catch(e){} };
     xhr.open("POST", location.origin+"/club-upload?action=direct&"+q);
+    xhr.setRequestHeader("x-owner", ownerTok()||"");
     xhr.upload.onprogress = e=>{ if(e.lengthComputable && onFrac){ try{ onFrac(e.loaded/e.total); }catch(err){} } };
     xhr.onload = ()=>{
       cancelled.abort = null;
@@ -726,7 +827,7 @@ function r2DirectUpload(postId, i, blob, name, type, onFrac, cancelled){
         if(!base){ reject(new Error("Set R2_PUBLIC_URL in stack-config to finish.")); return; }
         if(onFrac){ try{ onFrac(1); }catch(err){} }
         resolve(base+"/"+String(j.key).split("/").map(encodeURIComponent).join("/"));
-      }else reject(new Error("R2 direct upload failed ("+xhr.status+": "+((j&&j.error)||"unknown")+")."));
+      }else reject(upErrDeny(xhr.status, j, "R2 direct upload failed"));
     };
     xhr.onerror = ()=>{ cancelled.abort = null; reject(new Error("Network error during R2 upload.")); };
     xhr.onabort = ()=>{ cancelled.abort = null; reject(new Error("cancelled")); };
@@ -739,34 +840,34 @@ async function r2MultipartUpload(postId, i, blob, name, type, onFrac, cancelled)
   if(!(size > 0)) throw new Error("Empty file.");
   if(size > 999*1024*1024) throw new Error("Video too big (max 999MB): "+String(name||"file"));
   const st = await (await fetch(location.origin+"/club-upload?action=start", {
-    method:"POST", headers:{ "Content-Type":"application/json" },
+    method:"POST", headers:upHdr(),
     body: JSON.stringify({ post:String(postId), i:String(i), name:String(name||"file"), type:ctype, size:size })
   })).json().catch(()=>null);
-  if(!st || !st.uploadId || !st.key) throw new Error("R2 relay not ready: "+((st&&st.error)||"missing binding (Worker Settings > Bindings > R2 bucket R2B)")+".");
+  if(!st || !st.uploadId || !st.key) throw upErrDeny(0, st, "R2 relay not ready (missing binding — Worker Settings > Bindings > R2 bucket R2B)");
   const partSize = (+st.partSize)||8388608;
   const n = Math.max(1, Math.ceil(size/partSize));
   const etags = [];
   let sentAbort = false;
   const abortRemote = ()=>{ if(sentAbort) return; sentAbort = true;
-    try{ fetch(location.origin+"/club-upload?action=abort", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ uploadId:st.uploadId, key:st.key }) }); }catch(e){} };
+    try{ fetch(location.origin+"/club-upload?action=abort", { method:"POST", headers:upHdr(), body: JSON.stringify({ uploadId:st.uploadId, key:st.key }) }); }catch(e){} };
   cancelled.abort = ()=>{ cancelled.no = true; abortRemote(); };
   try{
     for(let p=1;p<=n;p++){
       if(cancelled.no) throw new Error("cancelled");
       const a = (p-1)*partSize, b = Math.min(size, p*partSize);
       const pr = await fetch(location.origin+"/club-upload?action=part&uploadId="+encodeURIComponent(st.uploadId)+"&key="+encodeURIComponent(st.key)+"&part="+p,
-        { method:"POST", headers:{ "Content-Type": ctype }, body: blob.slice(a, b) });
+        { method:"POST", headers:upHdr(ctype), body: blob.slice(a, b) });
       const pj = await pr.json().catch(()=>null);
-      if(!pr.ok || !pj || !pj.etag) throw new Error("R2 part "+p+"/"+n+" failed ("+pr.status+").");
+      if(!pr.ok || !pj || !pj.etag) throw upErrDeny(pr.status, pj, "R2 part "+p+"/"+n+" failed");
       etags.push({ partNumber:p, etag:pj.etag });
       if(onFrac){ try{ onFrac(b/size); }catch(err){} }
     }
     if(cancelled.no) throw new Error("cancelled");
     const dn = await (await fetch(location.origin+"/club-upload?action=done", {
-      method:"POST", headers:{ "Content-Type":"application/json" },
+      method:"POST", headers:upHdr(),
       body: JSON.stringify({ uploadId:st.uploadId, key:st.key, parts:etags })
     })).json().catch(()=>null);
-    if(!dn || !dn.ok) throw new Error("R2 finalize failed: "+((dn&&dn.error)||"unknown")+".");
+    if(!dn || !dn.ok) throw upErrDeny(0, dn, "R2 finalize failed");
     const base = (r2Cfg()||{}).base || "";
     if(!base) throw new Error("Set R2_PUBLIC_URL in stack-config to finish.");
     return base+"/"+st.key.split("/").map(encodeURIComponent).join("/");
