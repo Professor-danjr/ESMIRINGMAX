@@ -15,6 +15,17 @@ function sbCfg(){
     return (url && key) ? { url:url, key:key } : null;
   }catch(e){ return null; }
 }
+// ---------- R2 (Cloudflare) storage ----------
+// When ESM_STACK.R2_PUBLIC_URL is set, new uploads go straight to the R2 bucket
+// (browser PUT via a Worker-minted presigned URL); Supabase keeps the post rows,
+// so old Supabase-hosted files keep playing and deletes still work for both.
+function r2Cfg(){
+  try{
+    const s = window.ESM_STACK||{};
+    const base = String(s.R2_PUBLIC_URL||"").trim().replace(/\/+$/,"");
+    return base ? { base: base } : null;
+  }catch(e){ return null; }
+}
 function sbH(cfg, json){
   const h = { "apikey": cfg.key, "Authorization": "Bearer "+cfg.key };
   if(json) h["Content-Type"] = "application/json";
@@ -159,7 +170,7 @@ async function processFile(file){
 }
 
 // ---------- views ----------
-function modeLabel(){ return sbCfg() ? "shared board \u2022 everyone sees uploads" : "private on this device"; }
+function modeLabel(){ const sb = sbCfg(); if(!sb) return "private on this device"; return "shared board \u2022 " + (r2Cfg() ? "R2 storage" : "Supabase storage") + " \u2022 everyone sees uploads"; }
 async function showHome(){
   const sb = sbCfg();
   viewEl().innerHTML = adsTop()+cinemaBar()+
@@ -422,9 +433,10 @@ function showOwner(){
 
 function showUpload(){
   const sb = sbCfg();
+  const r2 = r2Cfg();
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Upload</span></nav>'+
-    '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Photos & videos \u2022 '+(sb?"shared board \u2022 everyone sees it":"saved on this device")+' \u2022 time auto-recorded</p></section>'+
+    '<section class="bx-whead"><h1>+ New upload</h1><p class="mut">Photos & videos \u2022 '+(sb?("shared board"+(r2?" (R2 storage)":"")+ " \u2022 everyone sees it"):"saved on this device")+' \u2022 time auto-recorded</p></section>'+
     '<section class="cb-form">'+
     '<label class="cb-lbl" for="cbTitle">Title</label>'+
     '<input class="cb-input" id="cbTitle" type="text" maxlength="80" placeholder="e.g. Friday night dump" autocomplete="off">'+
@@ -483,8 +495,10 @@ function showUpload(){
           if(cancelled.no) throw new Error("cancelled");
           const blob = recs[i].file ? recs[i].file : new Blob([recs[i].buf], { type: recs[i].type });
           paint(i, 0.2, "Uploading file "+(i+1)+"/"+recs.length+"\u2026");
-          const url = await sbUploadXHR(sb, id, i, blob, recs[i].name, recs[i].type,
-            frac=>paint(i, 0.2+frac*0.8, "Uploading file "+(i+1)+"/"+recs.length+" \u2022 "+Math.round(frac*100)+"%"), cancelled);
+          const onFrac = frac=>paint(i, 0.2+frac*0.8, "Uploading file "+(i+1)+"/"+recs.length+" \u2022 "+Math.round(frac*100)+"%");
+          const url = r2
+            ? await r2UploadXHR(r2, id, i, blob, recs[i].name, recs[i].type, onFrac, cancelled)
+            : await sbUploadXHR(sb, id, i, blob, recs[i].name, recs[i].type, onFrac, cancelled);
           media.push({ name: recs[i].name, type: recs[i].type, size: recs[i].size, url: url });
           paint(i+1, 0, "Uploaded "+(i+1)+"/"+recs.length);
         }
@@ -551,6 +565,40 @@ function sbUploadXHR(cfg, postId, i, blob, name, type, onFrac, cancelled){
     xhr.onabort = ()=>{ cancelled.abort = null; reject(new Error("cancelled")); };
     xhr.send(blob);
   });
+}
+// R2 upload: GET a presigned PUT URL from our Worker (/club-sign, same origin),
+// then PUT the bytes straight to R2 with XHR (keeps the progress bar + cancel).
+// Throws a setup-hinting error when the Worker env vars / bucket CORS are missing.
+function r2UploadXHR(r2, postId, i, blob, name, type, onFrac, cancelled){
+  const ctype = String(type||(blob&&blob.type)||"application/octet-stream");
+  const signP = (async ()=>{
+    let s = null, st = 0;
+    try{
+      const q = location.origin+"/club-sign?post="+encodeURIComponent(postId)+"&i="+encodeURIComponent(String(i))
+        +"&name="+encodeURIComponent(String(name||"file"))+"&type="+encodeURIComponent(ctype)
+        +"&size="+encodeURIComponent(String((blob&&blob.size)||0));
+      const r = await fetch(q);
+      st = r.status;
+      s = await r.json().catch(()=>null);
+    }catch(e){ s = null; }
+    if(!s || !s.putUrl || !s.publicUrl) throw new Error("R2 upload not ready (sign "+st+"). Finish Worker env vars + bucket CORS, then retry.");
+    return s;
+  })();
+  return signP.then(s=>new Promise((resolve, reject)=>{
+    const xhr = new XMLHttpRequest();
+    cancelled.abort = ()=>{ try{ xhr.abort(); }catch(e){} };
+    xhr.open("PUT", s.putUrl);
+    xhr.setRequestHeader("Content-Type", ctype);
+    xhr.upload.onprogress = e=>{ if(e.lengthComputable && onFrac){ try{ onFrac(e.loaded/e.total); }catch(err){} } };
+    xhr.onload = ()=>{
+      cancelled.abort = null;
+      if(xhr.status >= 200 && xhr.status < 300) resolve(s.publicUrl);
+      else reject(new Error("R2 upload failed ("+xhr.status+"). Check bucket CORS policy."));
+    };
+    xhr.onerror = ()=>{ cancelled.abort = null; reject(new Error("Network error during R2 upload.")); };
+    xhr.onabort = ()=>{ cancelled.abort = null; reject(new Error("cancelled")); };
+    xhr.send(blob);
+  }));
 }
 
 // ---------- 18+ age gate ----------

@@ -50,4 +50,9 @@ Option B — Perchance hosting:
 ## Keys checklist (src/stack-config.js only)
 - GITHUB_REPO, CLOUDFLARE_PAGES_URL (docs only)
 - SUPABASE_URL, SUPABASE_ANON_KEY (public anon only, never service_role)
+- R2_PUBLIC_URL (public r2.dev base, safe in source — new Club uploads go here)
 - LIVEKIT_URL, LIVEKIT_TOKEN_ENDPOINT
+
+## 8. Cloudflare Worker env vars (Dashboard > Workers > worker > Settings > Variables and Secrets — NEVER in source/chat)
+- CLUB_OWNER_TOKEN (owner delete code), SUPABASE_URL, SUPABASE_SERVICE_KEY (server-side delete)
+- R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (type Secret), R2_ENDPOINT, R2_BUCKET, R2_PUBLIC_URL (R2 presigned uploads + delete)

@@ -1,6 +1,95 @@
 // ESMIRINGMAX Cloudflare Worker: static site + /proxy for bibamax.ph + movy catalog (CORS/DNS-block bypass)
 const PROXY_OK = ["https://bibamax.ph/", "https://db.wecollege.net/", "https://api.wecollege.net/", "https://image.tmdb.org/", "https://krx18.com/", "https://moviesnipipay.me/", "https://sarapbby.com/", "https://api.ytbvideoly.com/", "https://movieshdhub.com/"];
 function proxyAllowed(target){ return PROXY_OK.some(p => target.startsWith(p)); }
+// ---------- R2 (S3-compatible) SigV4 helpers — pure crypto, no secrets in source ----------
+// R2 uses region "auto". Uploads use presigned PUT URLs minted here (the browser PUTs
+// bytes straight to R2, so big videos never pass through the Worker); deletes use
+// header-auth S3 DELETE (empty payload, server-side only).
+// Segment encoder for canonical URIs + URLs. Must be plain encodeURIComponent
+// (parens and !'~* left raw) — verified byte-identical to AWS SDK v3 canonicalization.
+function r2enc(s){ return encodeURIComponent(String(s)); }
+async function r2sha256hex(data){
+  const buf = (typeof data === "string") ? new TextEncoder().encode(data) : data;
+  const d = await crypto.subtle.digest("SHA-256", buf);
+  return Array.from(new Uint8Array(d)).map(function(b){ return b.toString(16).padStart(2,"0"); }).join("");
+}
+async function r2hmac(keyBytes, data){
+  const kb = (typeof keyBytes === "string") ? new TextEncoder().encode(keyBytes) : keyBytes;
+  const k = await crypto.subtle.importKey("raw", kb, { name:"HMAC", hash:"SHA-256" }, false, ["sign"]);
+  const s = await crypto.subtle.sign("HMAC", k, (typeof data === "string") ? new TextEncoder().encode(data) : data);
+  return new Uint8Array(s);
+}
+function r2hex(bytes){ return Array.from(bytes).map(function(b){ return b.toString(16).padStart(2,"0"); }).join(""); }
+function r2amzNow(){ const d = new Date(), p = function(n){ return String(n).padStart(2,"0"); }; return d.getUTCFullYear()+p(d.getUTCMonth()+1)+p(d.getUTCDate())+"T"+p(d.getUTCHours())+p(d.getUTCMinutes())+p(d.getUTCSeconds())+"Z"; }
+async function r2SignKey(secret, dateStamp, region){
+  let k = await r2hmac("AWS4"+secret, dateStamp);
+  k = await r2hmac(k, region);
+  k = await r2hmac(k, "s3");
+  k = await r2hmac(k, "aws4_request");
+  return k;
+}
+// Presigned PUT URL (query auth). o = {host,bucket,key,ctype,akid,secret,region?,expires?,amzDate?}
+async function r2PresignPut(o){
+  const host = String(o.host), bucket = String(o.bucket), key = String(o.key);
+  const ctype = String(o.ctype), akid = String(o.akid), secret = String(o.secret);
+  const region = String(o.region||"auto");
+  const expires = Math.min(900, Math.max(60, (o.expires|0) || 600));
+  const amz = String(o.amzDate || r2amzNow());
+  const dateStamp = amz.slice(0,8);
+  const encKey = key.split("/").map(r2enc).join("/");
+  const scope = dateStamp+"/"+region+"/s3/aws4_request";
+  const q = "X-Amz-Algorithm="+r2enc("AWS4-HMAC-SHA256")
+    + "&X-Amz-Credential="+r2enc(akid+"/"+scope)
+    + "&X-Amz-Date="+r2enc(amz)
+    + "&X-Amz-Expires="+r2enc(String(expires))
+    + "&X-Amz-SignedHeaders="+r2enc("content-type;host");
+  const ch = "content-type:"+ctype+"\n"+"host:"+host+"\n";
+  // Payload hash: AWS SDK v3 presign() uses the empty-string SHA-256 here, NOT
+  // "UNSIGNED-PAYLOAD" (verified by differential test vs the real SDK — signatures
+  // match byte-for-byte only with the empty hash). S3/R2 accept SDK-minted URLs,
+  // so matching the SDK exactly is the safest choice.
+  const emptyHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  const cr = ["PUT", "/"+bucket+"/"+encKey, q, ch, "content-type;host", emptyHash].join("\n");
+  const sts = ["AWS4-HMAC-SHA256", amz, scope, await r2sha256hex(cr)].join("\n");
+  const sk = await r2SignKey(secret, dateStamp, region);
+  const sig = r2hex(await r2hmac(sk, sts));
+  return { putUrl: "https://"+host+"/"+bucket+"/"+encKey+"?"+q+"&X-Amz-Signature="+sig, key: key };
+}
+// Builds a header-auth S3 DELETE request (no network). Returns {url, headers}.
+// Keys arrive URL-encoded (sliced from stored public URLs) — normalize before signing.
+async function r2AuthDelete(o){
+  const empty = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+  const host = String(o.host), bucket = String(o.bucket);
+  const akid = String(o.akid), secret = String(o.secret);
+  const region = String(o.region||"auto");
+  const amz = String(o.amzDate || r2amzNow()), dateStamp = amz.slice(0,8);
+  const scope = dateStamp+"/"+region+"/s3/aws4_request";
+  let encKey = "";
+  try{ encKey = String(o.key).split("/").map(function(s){ try{ return r2enc(decodeURIComponent(s)); }catch(e){ return r2enc(s); } }).join("/"); }catch(e){ encKey = ""; }
+  const ch = "host:"+host+"\n"+"x-amz-content-sha256:"+empty+"\n"+"x-amz-date:"+amz+"\n";
+  const cr = ["DELETE", "/"+bucket+"/"+encKey, "", ch, "host;x-amz-content-sha256;x-amz-date", empty].join("\n");
+  const sts = ["AWS4-HMAC-SHA256", amz, scope, await r2sha256hex(cr)].join("\n");
+  const sk = await r2SignKey(secret, dateStamp, region);
+  const sig = r2hex(await r2hmac(sk, sts));
+  return { url: "https://"+host+"/"+bucket+"/"+encKey,
+    headers: { "x-amz-date": amz, "x-amz-content-sha256": empty,
+      "Authorization": "AWS4-HMAC-SHA256 Credential="+akid+"/"+scope+", SignedHeaders=host;x-amz-content-sha256;x-amz-date, Signature="+sig } };
+}
+// Server-side S3 DELETE of R2 keys. Returns count deleted.
+async function r2DeleteR2Keys(o){
+  const amz = r2amzNow();
+  let n = 0;
+  for(const rawKey of (o.keys||[])){
+    if(!String(rawKey||"")) continue;
+    try{
+      const d = await r2AuthDelete({ host:o.host, bucket:o.bucket, key:rawKey, akid:o.akid, secret:o.secret, region:o.region, amzDate:amz });
+      const r = await fetch(d.url, { method:"DELETE", headers:d.headers });
+      try{ await r.arrayBuffer(); }catch(e){}
+      if(r.ok || r.status === 404) n++;
+    }catch(e){}
+  }
+  return n;
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
@@ -32,6 +121,35 @@ export default {
         return new Response("proxy fail", { status: (e && e.name === "TimeoutError") ? 504 : 502 });
       }
     }
+    // R2 presigned upload URLs: GET /club-sign?post=&i=&name=&type=&size=
+    // Secrets (never in source): R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY
+    // (+ R2_ENDPOINT / R2_BUCKET / R2_PUBLIC_URL) as Worker env vars.
+    if (url.pathname === "/club-sign" && request.method === "GET") {
+      const fail = (msg, code) => new Response(JSON.stringify({ ok:false, error: msg }), { status: code||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      try{
+        const R2E = String((env&&env.R2_ENDPOINT)||"").replace(/\/+$/,"");
+        const host = R2E.replace(/^https?:\/\//i,"").split("/")[0];
+        const bucket = String((env&&env.R2_BUCKET)||"");
+        const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
+        const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
+        const pub = String((env&&env.R2_PUBLIC_URL)||"").replace(/\/+$/,"");
+        if(!host || !bucket || !akid || !secret || !pub) return fail("R2 not configured (Worker env vars R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET / R2_PUBLIC_URL)", 500);
+        const post = String(url.searchParams.get("post")||"");
+        const idx = String(url.searchParams.get("i")||"");
+        const name = String(url.searchParams.get("name")||"file");
+        const type = String(url.searchParams.get("type")||"");
+        const size = parseInt(String(url.searchParams.get("size")||"0"), 10);
+        if(!/^[A-Za-z0-9]{1,64}$/.test(post)) return fail("bad post", 400);
+        if(!/^\d{1,2}$/.test(idx) || (+idx) > 19) return fail("bad index", 400);
+        if(!/^(image\/(jpeg|png|webp|gif)|video\/[a-z0-9.+-]+)$/i.test(type)) return fail("bad type (photos + videos only)", 400);
+        if(!(size > 0) || size > 999*1024*1024) return fail("bad size (max 999MB)", 400);
+        const safe = name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-").slice(-60) || "file";
+        const key = post+"/"+idx+"_"+Date.now().toString(36)+"_"+safe;
+        const s = await r2PresignPut({ host:host, bucket:bucket, key:key, ctype:type.toLowerCase(), akid:akid, secret:secret, region:"auto", expires:600 });
+        const encKey = key.split("/").map(r2enc).join("/");
+        return new Response(JSON.stringify({ ok:true, putUrl:s.putUrl, publicUrl:pub+"/"+encKey, key:key }), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      }catch(e){ return fail("sign failed", 500); }
+    }
     // Owner-only PinayClub18+ delete: POST /club-delete {token,id} or {token,action:"check"}.
     // Secrets (never in source): CLUB_OWNER_TOKEN + SUPABASE_SERVICE_KEY (+ SUPABASE_URL) as Worker env vars.
     if (url.pathname === "/club-delete" && request.method === "POST") {
@@ -49,6 +167,22 @@ export default {
       const SKEY = String((env&&env.SUPABASE_SERVICE_KEY)||"");
       if(!SURL || !SKEY) return deny("server not configured (SUPABASE_URL / SUPABASE_SERVICE_KEY)", 500);
       const sh = { "apikey": SKEY, "Authorization": "Bearer "+SKEY, "Content-Type": "application/json" };
+      // R2 wipe: deletes stored R2 objects (S3 DELETE) for absolute media urls.
+      // Returns count deleted (0 when R2 env vars are missing — row is still deleted).
+      const r2Wipe = async (urls)=>{
+        try{
+          const RPUB = String((env&&env.R2_PUBLIC_URL)||"").replace(/\/+$/,"");
+          const R2E = String((env&&env.R2_ENDPOINT)||"").replace(/\/+$/,"");
+          const host = R2E.replace(/^https?:\/\//i,"").split("/")[0];
+          const bucket = String((env&&env.R2_BUCKET)||"");
+          const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
+          const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
+          if(!RPUB || !host || !bucket || !akid || !secret) return 0;
+          const keys = (urls||[]).map(u=>String(u||"")).filter(u=>u.indexOf(RPUB+"/")===0).map(u=>u.slice(RPUB.length+1)).filter(Boolean).slice(0,20);
+          if(!keys.length) return 0;
+          return await r2DeleteR2Keys({ host:host, bucket:bucket, keys:keys, akid:akid, secret:secret, region:"auto" });
+        }catch(e){ return 0; }
+      };
       const prefPub = SURL+"/storage/v1/object/public/club-media/";
       if(scope === "aim"){
         try{
@@ -60,9 +194,10 @@ export default {
           if(u.startsWith(prefPub)){
             await fetch(SURL+"/storage/v1/object/club-media", { method:"DELETE", headers: sh, body: JSON.stringify({ prefixes: [u.slice(prefPub.length)] }) });
           }
+          const r2nAim = await r2Wipe([u]);
           const dr = await fetch(SURL+"/rest/v1/aim_vids?id=eq."+encodeURIComponent(id), { method:"DELETE", headers: sh });
           if(!dr.ok) return deny("row delete failed ("+dr.status+")", 502);
-          return done({ files: 1 });
+          return done({ files: 1, r2: r2nAim });
         }catch(e){ return deny("delete failed", 502); }
       }
       try{
@@ -73,13 +208,15 @@ export default {
         let media = rows[0].media || [];
         try{ if(!Array.isArray(media)) media = JSON.parse(media); }catch(e){ media = []; }
         const pref = SURL+"/storage/v1/object/public/club-media/";
-        const prefixes = (Array.isArray(media)?media:[]).map(m=>String((m&&m.url)||"")).filter(u=>u.startsWith(pref)).map(u=>u.slice(pref.length)).filter(Boolean).slice(0,20);
+        const allU = (Array.isArray(media)?media:[]).map(m=>String((m&&m.url)||"")).filter(Boolean);
+        const prefixes = allU.filter(u=>u.startsWith(pref)).map(u=>u.slice(pref.length)).filter(Boolean).slice(0,20);
+        const r2nClub = await r2Wipe(allU);
         if(prefixes.length){
           await fetch(SURL+"/storage/v1/object/club-media", { method:"DELETE", headers: sh, body: JSON.stringify({ prefixes: prefixes }) });
         }
         const dr = await fetch(SURL+"/rest/v1/club_posts?id=eq."+encodeURIComponent(id), { method:"DELETE", headers: sh });
         if(!dr.ok) return deny("row delete failed ("+dr.status+")", 502);
-        return done({ files: prefixes.length });
+        return done({ files: prefixes.length, r2: r2nClub });
       }catch(e){ return deny("delete failed", 502); }
     }
 // compact MD5 (ASCII input; verified against reference vectors)
@@ -208,3 +345,5 @@ function md5hex(str){
     }
   }
 };
+// Named export for offline unit tests only (ignored by the Worker runtime).
+export const __r2test = { r2PresignPut: r2PresignPut, r2AuthDelete: r2AuthDelete, r2DeleteR2Keys: r2DeleteR2Keys, r2enc: r2enc, r2sha256hex: r2sha256hex, r2SignKey: r2SignKey, r2hmac: r2hmac, r2hex: r2hex };
