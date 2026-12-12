@@ -1,5 +1,5 @@
 /* ESMIRINGMAX stack config — dev edits this one file. End users see nothing here. */
-window.ESM_BUILD = "V1-ESMI2026 \u2022 v119";
+window.ESM_BUILD = "V1-ESMI2026 \u2022 v120";
 window.ESM_STACK = {
   APP_NAME: "ESMIRINGMAX",
   GITHUB_REPO: "",               // e.g. "user/esmiringmax"

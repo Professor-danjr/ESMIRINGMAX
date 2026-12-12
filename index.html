@@ -1,7 +1,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="icon" type="image/png" href="src/images/logo.png">
 <link rel="apple-touch-icon" href="src/images/logo.png">
-<link rel="stylesheet" href="src/bx-base.css?v=119">
+<link rel="stylesheet" href="src/bx-base.css?v=120">
 <style>
 body{text-align:left;padding-bottom:70px}
 body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp')!important}
@@ -384,6 +384,22 @@ body.rv-mode .bnav{display:none}
 @keyframes esmBlink{50%{opacity:.35}}
 .esm-online b{color:#22c55e;font-weight:800}
 .esm-gate-cred{color:var(--mut);font-size:12px;margin-top:22px;text-align:center}
+/* ESMIRINGMAX cinematic intro (once per page load) */
+#esmIntro{position:fixed;inset:0;z-index:300;display:flex;align-items:center;justify-content:center;background:radial-gradient(120% 100% at 50% 0%,#101828 0%,#05070c 55%,#000 100%);overflow:hidden;cursor:pointer;animation:esmIntroOut .45s ease 2.3s forwards}
+#esmIntro .esm-intro-in{text-align:center;padding:0 20px;animation:esmIntroIn .5s ease}
+#esmIntro .esm-intro-brand{font-size:clamp(30px,9vw,54px);font-weight:900;letter-spacing:.06em;color:#fff;text-shadow:0 0 18px rgba(125,211,252,.8),0 0 60px rgba(125,211,252,.4)}
+#esmIntro .esm-intro-brand span{display:inline-block;opacity:0;transform:translateY(26px) scale(.9);animation:esmIntroLetter .55s cubic-bezier(.2,.9,.25,1.2) forwards}
+#esmIntro .esm-intro-max{color:#7dd3fc}
+#esmIntro .esm-intro-line{width:0;height:2px;margin:14px auto;background:linear-gradient(90deg,transparent,#7dd3fc,#fff,#7dd3fc,transparent);animation:esmIntroLine .8s ease .5s forwards}
+#esmIntro .esm-intro-dev{opacity:0;font-size:11px;font-weight:700;letter-spacing:.22em;color:#e2e8f0;text-transform:uppercase;animation:esmIntroDev .7s ease .9s forwards;white-space:nowrap}
+#esmIntro .esm-intro-skip{position:absolute;bottom:26px;left:0;right:0;font-size:11px;letter-spacing:.28em;color:#64748b}
+#esmIntro .esm-intro-p{position:absolute;border-radius:50%;background:#7dd3fc;opacity:0;animation:esmIntroFloat 2.6s ease-in forwards}
+@keyframes esmIntroLetter{to{opacity:1;transform:none}}
+@keyframes esmIntroLine{to{width:min(280px,70vw)}}
+@keyframes esmIntroDev{from{opacity:0;letter-spacing:.4em}to{opacity:1;letter-spacing:.22em}}
+@keyframes esmIntroIn{from{opacity:0;transform:scale(.94)}}
+@keyframes esmIntroOut{to{opacity:0;visibility:hidden}}
+@keyframes esmIntroFloat{0%{opacity:0;transform:translateY(20px) scale(.6)}20%{opacity:.9}100%{opacity:0;transform:translateY(-46vh) scale(1)}}
 .src-btn{text-decoration:none}
 .esm-ad{margin:10px auto;max-width:100%;text-align:center;overflow:hidden}
 .esm-ad-tag{display:block;font-size:10px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin-bottom:4px}
@@ -520,13 +536,13 @@ body.has-sticky{padding-bottom:190px}
 <a href="#/movy/search" id="mvNavSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search</a>
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.light.min.js"></script>
-<script src="src/stack-config.js?v=119"></script>
-<script src="src/visits.js?v=119"></script>
-<script src="src/backend.js?v=119"></script>
-<script src="src/ads.js?v=119"></script>
-<script src="src/sine.js?v=119"></script>
-<script src="src/movy.js?v=119"></script>
-<script src="src/club.js?v=119"></script>
-<script src="src/owner.js?v=119"></script>
-<script src="src/presence.js?v=119"></script>
-<script src="src/app.js?v=119"></script>
+<script src="src/stack-config.js?v=120"></script>
+<script src="src/visits.js?v=120"></script>
+<script src="src/backend.js?v=120"></script>
+<script src="src/ads.js?v=120"></script>
+<script src="src/sine.js?v=120"></script>
+<script src="src/movy.js?v=120"></script>
+<script src="src/club.js?v=120"></script>
+<script src="src/owner.js?v=120"></script>
+<script src="src/presence.js?v=120"></script>
+<script src="src/app.js?v=120"></script>

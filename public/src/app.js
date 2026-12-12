@@ -240,9 +240,28 @@ function renderMainDoc(doc,path){
 function gateView(){ try{ return localStorage.getItem("esm_gate_view") || "grid"; }catch(e){ return "grid"; } }
 function gateViewSet(v){ try{ localStorage.setItem("esm_gate_view", v); }catch(e){} }
 function gateAgeDelegate(root){ if(!root || root.dataset.ageBound) return; root.dataset.ageBound = "1"; root.addEventListener("click", e => { const a = e.target && e.target.closest ? e.target.closest('a[href="#/club/"]') : null; if(a && window.ESM_Club && window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); return; } const k = e.target && e.target.closest ? e.target.closest('a[href="#/mnp/"]') : null; if(k && window.ESM_MNP && window.ESM_MNP.gateEntry){ e.preventDefault(); window.ESM_MNP.gateEntry(); return; } const m = e.target && e.target.closest ? e.target.closest('a[href="#/aim/"]') : null; if(m && window.ESM_AIM && window.ESM_AIM.gateEntry){ e.preventDefault(); window.ESM_AIM.gateEntry(); return; } const sb = e.target && e.target.closest ? e.target.closest('a[href="#/sbb/"]') : null; if(sb && window.ESM_SBB && window.ESM_SBB.gateEntry){ e.preventDefault(); window.ESM_SBB.gateEntry(); } }); }
+// ---------- Cinematic intro (once per page load, on first gate render) ----------
+function showIntro(){
+  try{
+    if(document.getElementById("esmIntro")) return;
+    const d=document.createElement("div");
+    d.id="esmIntro";
+    const w1="ESMIRING", w2="MAX";
+    let L="";
+    for(let i=0;i<w1.length;i++) L+='<span style="animation-delay:'+(0.08+i*0.06).toFixed(2)+'s">'+w1[i]+'</span>';
+    for(let i=0;i<w2.length;i++) L+='<span class="esm-intro-max" style="animation-delay:'+(0.08+(w1.length+i)*0.06).toFixed(2)+'s">'+w2[i]+'</span>';
+    let P="";
+    for(let i=0;i<18;i++){ const s=(2+Math.random()*4).toFixed(1); const l=(Math.random()*100).toFixed(1); const dl=(Math.random()*1.4).toFixed(2); P+='<i class="esm-intro-p" style="left:'+l+'%;bottom:-8px;width:'+s+'px;height:'+s+'px;animation-delay:'+dl+'s"></i>'; }
+    d.innerHTML='<div class="esm-intro-in"><div class="esm-intro-brand">'+L+'</div><div class="esm-intro-line"></div><div class="esm-intro-dev">Developed by Danilo Jr Esportuno</div></div><div class="esm-intro-skip">TAP TO SKIP</div>'+P;
+    d.addEventListener("click",()=>{ try{ d.remove(); }catch(e){} });
+    document.body.appendChild(d);
+    setTimeout(()=>{ try{ d.remove(); }catch(e){} },2900);
+  }catch(e){}
+}
 function renderGate(){
   try{ chatStop(); }catch(e){}
   destroyHls(); window.scrollTo({top:0}); setNav("/");
+  try{ if(!window.__ESM_intro){ window.__ESM_intro=1; showIntro(); } }catch(e){}
   const gv = gateView();
   const sineUrl=(((window.ESM_STACK||{}).SINE_URL)||"").trim();
   let sineCard="";
