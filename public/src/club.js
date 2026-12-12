@@ -409,7 +409,9 @@ function showOwner(){
     '<section class="cb-form">'+
     (ownerMode()
       ? '<div class="bx-note" id="cbOwnerMsg"><p>Owner mode is ON on this device. You will see Delete on shared posts.</p></div>'+
-        '<button class="sn-watch" id="cbOwnerOut" style="border:0;cursor:pointer;display:block;width:100%">Log out (this device)</button>'
+        '<button class="sn-watch" id="cbOwnerOut" style="border:0;cursor:pointer;display:block;width:100%">Log out (this device)</button>'+
+        '<button class="sn-watch" id="cbR2Test" style="border:0;cursor:pointer;display:block;width:100%;margin-top:8px">Test R2 connection (shows exact error)</button>'+
+        '<div class="bx-note" id="cbR2Out" hidden></div>'
       : '<label class="cb-lbl" for="cbOwnerIn">Owner code</label>'+
         '<input class="cb-input" id="cbOwnerIn" type="password" autocomplete="off" placeholder="paste owner code">'+
         '<div class="bx-note" id="cbOwnerMsg" hidden></div>'+
@@ -418,6 +420,19 @@ function showOwner(){
   activateAds();
   const out = document.getElementById("cbOwnerOut");
   if(out) out.onclick = ()=>{ ownerClear(); route("/club/owner"); };
+  const rt = document.getElementById("cbR2Test");
+  if(rt) rt.onclick = async ()=>{
+    const box = document.getElementById("cbR2Out");
+    rt.disabled = true; box.hidden = false; box.innerHTML = '<p class="mut">Testing R2 from the server…</p>';
+    try{
+      const r = await fetch("/club-r2test?token="+encodeURIComponent(ownerTok()));
+      let j = null; try{ j = await r.json(); }catch(e){}
+      if(!j) box.innerHTML = '<p class="bx-warn">No JSON reply (HTTP '+r.status+'). Worker too old? Re-push the latest ZIP.</p>';
+      else if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+'). Server-to-R2 works — uploads failing only in the browser means a browser/CORS issue, not credentials.</p>';
+      else box.innerHTML = '<p class="bx-warn">R2 exact error — status <b>'+esc(String(j.putStatus||r.status))+'</b>, code <b>'+esc(String(j.r2code||j.error||""))+'</b></p><p class="mut">'+esc(String(j.r2message||""))+'</p>';
+    }catch(e){ box.innerHTML = '<p class="bx-warn">Request failed: '+esc(String((e&&e.message)||e))+'</p>'; }
+    rt.disabled = false;
+  };
   const go = document.getElementById("cbOwnerGo");
   if(go) go.onclick = async ()=>{
     const inp = document.getElementById("cbOwnerIn"); const msg = document.getElementById("cbOwnerMsg");

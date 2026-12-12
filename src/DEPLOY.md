@@ -56,3 +56,4 @@ Option B — Perchance hosting:
 ## 8. Cloudflare Worker env vars (Dashboard > Workers > worker > Settings > Variables and Secrets — NEVER in source/chat)
 - CLUB_OWNER_TOKEN (owner delete code), SUPABASE_URL, SUPABASE_SERVICE_KEY (server-side delete)
 - R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY (type Secret), R2_ENDPOINT, R2_BUCKET, R2_PUBLIC_URL (R2 presigned uploads + delete)
+- R2 self-test: on the phone open PinayClub18+ > owner > "Test R2 connection" — the Worker PUTs a tiny probe to the bucket and shows R2's EXACT error (SignatureDoesNotMatch = bad secret paste, InvalidAccessKeyId = bad key id, NoSuchBucket = bad bucket, 200 = credentials fine so the fault is browser/CORS).

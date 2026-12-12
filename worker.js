@@ -150,6 +150,46 @@ export default {
         return new Response(JSON.stringify({ ok:true, putUrl:s.putUrl, publicUrl:pub+"/"+encKey, key:key }), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
       }catch(e){ return fail("sign failed", 500); }
     }
+    // R2 self-test: GET /club-r2test?token= — the WORKER itself PUTs a tiny probe
+    // object to its own bucket and reports R2's EXACT reply (HTTP status + XML
+    // Code/Message), then deletes the probe. Owner-gated (CLUB_OWNER_TOKEN).
+    // Why this exists: browser PUT failures are CORS-opaque ("Failed to fetch" hides
+    // the real R2 error), so this is how we see it: SignatureDoesNotMatch = bad
+    // R2_SECRET_ACCESS_KEY paste, InvalidAccessKeyId = bad ACCESS_KEY_ID,
+    // NoSuchBucket = bad R2_BUCKET, AccessDenied = token lacks permission,
+    // 200 = R2 side perfect (then the fault is browser/CORS, not credentials).
+    if (url.pathname === "/club-r2test" && request.method === "GET") {
+      const fail = (msg, code) => new Response(JSON.stringify({ ok:false, error: msg }), { status: code||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      try{
+        const want = (env && env.CLUB_OWNER_TOKEN) || "";
+        if(!want || String(url.searchParams.get("token")||"") !== want) return fail("wrong owner code", 401);
+        const R2E = String((env&&env.R2_ENDPOINT)||"").replace(/\/+$/,"");
+        const host = R2E.replace(/^https?:\/\//i,"").split("/")[0];
+        const bucket = String((env&&env.R2_BUCKET)||"");
+        const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
+        const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
+        if(!host || !bucket || !akid || !secret) return fail("R2 not configured (Worker env vars R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET)", 500);
+        const key = "_diag/r2test.txt";
+        const s = await r2PresignPut({ host:host, bucket:bucket, key:key, ctype:"text/plain", akid:akid, secret:secret, region:"auto", expires:60 });
+        let putStatus = 0, putCode = "", putMsg = "";
+        try{
+          const pr = await fetch(s.putUrl, { method:"PUT", headers:{ "Content-Type":"text/plain" }, body:"r2-ok", signal: AbortSignal.timeout(25000) });
+          putStatus = pr.status;
+          const xt = await pr.text();
+          const cm = xt.match(/<Code>([^<]*)<\/Code>/), mm = xt.match(/<Message>([^<]*)<\/Message>/);
+          putCode = cm ? cm[1] : (pr.ok ? "OK" : "HTTP-"+pr.status);
+          putMsg = (mm ? mm[1] : xt.slice(0,200)) || "";
+        }catch(e){ return fail("worker PUT failed: "+((e&&e.name)||"fetch-error")+" "+String((e&&e.message)||e).slice(0,160), 502); }
+        let cleaned = false;
+        try{
+          const d = await r2AuthDelete({ host:host, bucket:bucket, key:key, akid:akid, secret:secret, region:"auto" });
+          const dr = await fetch(d.url, { method:"DELETE", headers:d.headers, signal: AbortSignal.timeout(25000) });
+          try{ await dr.arrayBuffer(); }catch(e){}
+          cleaned = dr.ok || dr.status === 404;
+        }catch(e){}
+        return new Response(JSON.stringify({ ok: putStatus === 200, putStatus: putStatus, r2code: putCode, r2message: putMsg, cleaned: cleaned }), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      }catch(e){ return fail("self-test failed", 500); }
+    }
     // Owner-only PinayClub18+ delete: POST /club-delete {token,id} or {token,action:"check"}.
     // Secrets (never in source): CLUB_OWNER_TOKEN + SUPABASE_SERVICE_KEY (+ SUPABASE_URL) as Worker env vars.
     if (url.pathname === "/club-delete" && request.method === "POST") {
