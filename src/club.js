@@ -127,9 +127,11 @@ async function postDel(id){
   }catch(e){}
 }
 function isVideo(t){ return /^video\//i.test(t||""); }
-// Per-video upload cap (999MB). The Supabase club-media bucket file_size_limit
-// in supabase-schema.sql must match, or big uploads fail with HTTP 400.
-var CB_MAXVID = 999*1024*1024;
+// Per-video upload caps. R2 binding path: up to 500MB (one-shot <=95MB,
+// chunked 80MB parts + /club-stream above that). Local device + legacy
+// Supabase paths stay at 150MB.
+var CB_MAXVID = 150*1024*1024;
+var CB_MAXVID_R2 = 500*1024*1024;
 function fileToRecord(buf, name, type){
   return { name: String(name||"file").slice(0,80), type: type||"", size: buf.byteLength||0, buf: buf };
 }
@@ -162,7 +164,7 @@ async function processFile(file){
     return fileToRecord(buf, file.name, "image/jpeg");
   }
   if(/^video\//.test(t)){
-    if(file.size > CB_MAXVID) throw new Error("Video too big (max 999MB): "+file.name);
+    if(file.size > CB_MAXVID) throw new Error("Video too big (max 150MB on this device): "+file.name);
     const buf = await file.arrayBuffer();
     return fileToRecord(buf, file.name, t);
   }
@@ -458,7 +460,7 @@ function showUpload(){
     '<section class="cb-form">'+
     '<label class="cb-lbl" for="cbTitle">Title</label>'+
     '<input class="cb-input" id="cbTitle" type="text" maxlength="80" placeholder="e.g. Friday night dump" autocomplete="off">'+
-    '<label class="cb-lbl" for="cbFiles">Photos / videos (multiple OK, video max 999MB each)</label>'+
+    '<label class="cb-lbl" for="cbFiles">Photos / videos (multiple OK, video max 500MB each)</label>'+
     '<input class="cb-input" id="cbFiles" type="file" accept="image/*,video/*" multiple>'+
     '<div class="cb-prev" id="cbPrev"></div>'+
     '<div class="bx-note" id="cbMsg" hidden></div>'+
@@ -494,10 +496,11 @@ function showUpload(){
         if(cancelled.no) throw new Error("cancelled");
         try{
           const f = files[i];
-          // shared board: upload the File itself (no arrayBuffer copy — a 999MB
+          // shared board: upload the File itself (no arrayBuffer copy — a big
           // copy would OOM phones); local mode still goes through processFile.
           if(sb && /^video\//i.test(f.type||"")){
-            if(f.size > CB_MAXVID) throw new Error("Video too big (max 999MB): "+f.name);
+            const cap = r2 ? CB_MAXVID_R2 : CB_MAXVID;
+            if(f.size > cap) throw new Error("Video too big (max "+Math.round(cap/1048576)+"MB): "+f.name);
             recs.push({ name: String(f.name||"file").slice(0,80), type: f.type||"", size: f.size||0, file: f });
           } else recs.push(await processFile(f));
         }
@@ -636,13 +639,70 @@ async function r2BindingPing(){
   return r2BindCache;
 }
 async function r2BindingUpload(postId, i, blob, name, type, onFrac, cancelled){
+  const size = (blob&&blob.size)||0;
+  if(size > 500*1024*1024) throw new Error("Video too big (max 500MB): "+String(name||"file"));
+  if(size > 95*1024*1024) return r2BigUpload(postId, i, blob, name, type, onFrac, cancelled);
   try{
     return await r2MultipartUpload(postId, i, blob, name, type, onFrac, cancelled);
   }catch(e){
-    const size = (blob&&blob.size)||0;
     if(size > 95*1024*1024) throw e; // too big for one-shot; surface the multipart error
     return r2DirectUpload(postId, i, blob, name, type, onFrac, cancelled);
   }
+}
+// Big-file binding upload (95MB..500MB): the file is sliced into 80MB chunks,
+// each PUT as its own R2 object (?action=chunk), then sealed with a manifest
+// (?action=finish). Playback goes through /club-stream (Range supported).
+// The stored media URL is RELATIVE so it survives workers.dev subdomain moves.
+// Progress covers all chunks + finalize; cancel aborts and wipes sent chunks.
+var BIG_CHUNK = 80*1024*1024;
+function r2BigUpload(postId, i, blob, name, type, onFrac, cancelled){
+  const ctype = String(type||(blob&&blob.type)||"application/octet-stream");
+  const size = (blob&&blob.size)||0;
+  if(!(size > 0)) return Promise.reject(new Error("Empty file."));
+  if(size > 500*1024*1024) return Promise.reject(new Error("Video too big (max 500MB): "+String(name||"file")));
+  const fid = String(postId)+"_"+String(i)+"_"+Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36);
+  const n = Math.max(1, Math.ceil(size/BIG_CHUNK));
+  const parts = [];
+  const cleanup = ()=>{ try{ fetch(location.origin+"/club-upload?action=abortbig&fid="+encodeURIComponent(fid)); }catch(e){} };
+  return new Promise((resolve, reject)=>{
+    let cn = 0, doneBytes = 0, cur = null;
+    cancelled.abort = ()=>{ try{ if(cur) cur.abort(); }catch(e){} };
+    const fail = msg=>{ cancelled.abort = null; cleanup(); reject(new Error(msg)); };
+    const step = ()=>{
+      if(cancelled.no){ fail("cancelled"); return; }
+      if(cn >= n){
+        cancelled.abort = null;
+        fetch(location.origin+"/club-upload?action=finish", { method:"POST", headers:{ "Content-Type":"application/json" },
+          body: JSON.stringify({ fid:fid, post:String(postId), name:String(name||"file"), type:ctype, total:size, chunks:parts }) })
+        .then(r=>r.json().catch(()=>null)).then(j=>{
+          if(j && j.ok && j.key){
+            if(onFrac){ try{ onFrac(1); }catch(err){} }
+            resolve("/club-stream?key="+encodeURIComponent(j.key));
+          }else fail("R2 finalize failed: "+((j&&j.error)||"unknown"));
+        }).catch(e=>fail("R2 finalize failed: "+((e&&e.message)||e)));
+        return;
+      }
+      const a = cn*BIG_CHUNK, b = Math.min(size, a+BIG_CHUNK);
+      const xhr = new XMLHttpRequest(); cur = xhr;
+      const q = "fid="+encodeURIComponent(fid)+"&cn="+cn+"&type="+encodeURIComponent(ctype)+"&size="+size;
+      xhr.open("POST", location.origin+"/club-upload?action=chunk&"+q);
+      xhr.upload.onprogress = e=>{ if(e.lengthComputable && onFrac){ try{ onFrac((doneBytes+e.loaded)/size); }catch(err){} } };
+      xhr.onload = ()=>{
+        cur = null;
+        let j = null; try{ j = JSON.parse(xhr.responseText); }catch(err){}
+        if(xhr.status >= 200 && xhr.status < 300 && j && j.ok){
+          parts.push({ n:cn, size:(b-a) });
+          doneBytes = b; cn++;
+          if(onFrac){ try{ onFrac(doneBytes/size); }catch(err){} }
+          step();
+        }else fail("R2 chunk "+(cn+1)+"/"+n+" failed ("+xhr.status+": "+((j&&j.error)||"unknown")+").");
+      };
+      xhr.onerror = ()=>{ cur = null; fail("Network error during R2 upload."); };
+      xhr.onabort = ()=>{ cur = null; fail("cancelled"); };
+      xhr.send(blob.slice(a, b));
+    };
+    step();
+  });
 }
 // One-shot binding upload: whole file in ONE same-origin POST, Worker B.put.
 // Works on the live runtime (no multipart methods needed). Progress via XHR.

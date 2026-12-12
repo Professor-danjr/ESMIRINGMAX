@@ -189,6 +189,61 @@ export default {
           await B.put(key, buf, { httpMetadata: { contentType: type.toLowerCase() } });
           return ju({ ok:true, key:key });
         }
+        if(action === "chunk"){
+          const fid = String(url.searchParams.get("fid")||"");
+          const cn = parseInt(String(url.searchParams.get("cn")||"-1"), 10);
+          const type = String(url.searchParams.get("type")||"");
+          const size = parseInt(String(url.searchParams.get("size")||"0"), 10);
+          if(!/^[A-Za-z0-9_]{1,80}$/.test(fid)) return ju({ ok:false, error:"bad fid" }, 400);
+          if(!(cn >= 0) || cn > 15) return ju({ ok:false, error:"bad chunk" }, 400);
+          if(!/^(image\/(jpeg|png|webp|gif)|video\/[a-z0-9.+-]+)$/i.test(type)) return ju({ ok:false, error:"bad type (photos + videos only)" }, 400);
+          if(!(size > 0) || size > 500*1024*1024) return ju({ ok:false, error:"bad size (max 500MB)" }, 400);
+          const buf = await request.arrayBuffer();
+          if(!buf || !buf.byteLength || buf.byteLength > 90*1024*1024) return ju({ ok:false, error:"bad chunk size (max 90MB each)" }, 400);
+          const key = fid+"/c"+cn;
+          await B.put(key, buf, { httpMetadata: { contentType: type.toLowerCase() } });
+          return ju({ ok:true, key:key, size:buf.byteLength });
+        }
+        if(action === "finish"){
+          let body = null; try{ body = await request.json(); }catch(e){ return ju({ ok:false, error:"bad request" }, 400); }
+          const fid = String((body&&body.fid)||"");
+          const post = String((body&&body.post)||"");
+          const name = String((body&&body.name)||"file");
+          const type = String((body&&body.type)||"");
+          const total = parseInt(String((body&&body.total)||"0"), 10);
+          const chunks = Array.isArray(body&&body.chunks) ? body.chunks : [];
+          if(!/^[A-Za-z0-9_]{1,80}$/.test(fid)) return ju({ ok:false, error:"bad fid" }, 400);
+          if(!/^[A-Za-z0-9]{1,64}$/.test(post)) return ju({ ok:false, error:"bad post" }, 400);
+          if(!/^(image\/(jpeg|png|webp|gif)|video\/[a-z0-9.+-]+)$/i.test(type)) return ju({ ok:false, error:"bad type" }, 400);
+          if(!(total > 0) || total > 500*1024*1024) return ju({ ok:false, error:"bad total (max 500MB)" }, 400);
+          if(!chunks.length || chunks.length > 16) return ju({ ok:false, error:"bad chunks" }, 400);
+          const parts = [];
+          let sum = 0;
+          for(const c of chunks){
+            const n = (+((c&&c.n)||-1))|0, s = (+((c&&c.size)||0))|0;
+            if(n < 0 || n > 15 || !(s > 0) || s > 90*1024*1024) return ju({ ok:false, error:"bad chunk entry" }, 400);
+            const key = fid+"/c"+n;
+            let hd = null; try{ hd = await B.head(key); }catch(e){}
+            if(!hd || hd.size !== s) return ju({ ok:false, error:"missing chunk "+n+" (re-upload)" }, 400);
+            parts.push({ key:key, size:s }); sum += s;
+          }
+          if(sum !== total) return ju({ ok:false, error:"size mismatch (re-upload)" }, 400);
+          const safe = name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-").slice(-60) || "file";
+          const mkey = fid+"/manifest.json";
+          await B.put(mkey, JSON.stringify({ v:1, post:post, name:safe, type:type.toLowerCase(), total:total, parts:parts }), { httpMetadata: { contentType:"application/json" } });
+          return ju({ ok:true, key:mkey });
+        }
+        if(action === "abortbig"){
+          const fid = String(url.searchParams.get("fid")||"");
+          if(!/^[A-Za-z0-9_]{1,80}$/.test(fid)) return ju({ ok:false, error:"bad fid" }, 400);
+          let n = 0;
+          try{
+            const li = await B.list({ prefix: fid+"/" });
+            const keys = (li.objects||[]).map(o=>o.key).filter(Boolean);
+            if(keys.length){ await B.delete(keys); n = keys.length; }
+          }catch(e){}
+          return ju({ ok:true, deleted:n });
+        }
         if(action === "abort"){
           let body = null; try{ body = await request.json(); }catch(e){}
           try{ if(body&&body.uploadId&&body.key) await B.abortMultipartUpload(String(body.key), String(body.uploadId)); }catch(e){}
@@ -196,6 +251,64 @@ export default {
         }
         return ju({ ok:false, error:"bad action" }, 400);
       }catch(e){ return ju({ ok:false, error:"upload relay failed: "+String((e&&e.message)||e).slice(0,200) }, 502); }
+    }
+    // Big-file stream: stitch chunked R2 objects (95MB..500MB, ?action=chunk+finish)
+    // into ONE response. GET /club-stream?key=<fid>/manifest.json — Range
+    // supported so video scrubbing works. Stored media URLs are RELATIVE
+    // ("/club-stream?key=...") so they survive workers.dev subdomain changes.
+    if (url.pathname === "/club-stream" && request.method === "GET") {
+      const fail = (msg, code) => new Response(JSON.stringify({ ok:false, error: msg }), { status: code||502, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      try{
+        const B = env && env.R2B;
+        const mkey = String(url.searchParams.get("key")||"");
+        if(!/^[A-Za-z0-9_]{1,80}\/manifest\.json$/.test(mkey)) return fail("bad key", 400);
+        if(!B) return fail("no R2 binding", 501);
+        let man = null;
+        try{ const mo = await B.get(mkey); if(!mo) return fail("not found", 404); man = await mo.json(); }catch(e){ return fail("bad manifest", 502); }
+        const dir = mkey.slice(0, mkey.length-14);
+        const parts = Array.isArray(man&&man.parts) ? man.parts : [];
+        const total = (+(man&&man.total))||0;
+        const ctype = String((man&&man.type)||"application/octet-stream");
+        if(!parts.length || parts.length > 16 || !(total > 0) || total > 500*1024*1024) return fail("bad manifest", 502);
+        let sum = 0;
+        for(const p of parts){
+          if(!p || typeof p.key !== "string" || p.key.indexOf(dir+"/c") !== 0 || !(p.size > 0) || p.size > 90*1024*1024) return fail("bad manifest", 502);
+          sum += p.size;
+        }
+        if(sum !== total) return fail("bad manifest", 502);
+        const baseH = { "content-type": ctype, "accept-ranges": "bytes", "cache-control": "public, max-age=3600" };
+        const pump = async (list, controller)=>{
+          for(const it of list){
+            const o = await B.get(it.key, { range: { offset: it.off, length: it.len } });
+            if(!o || !o.body){ controller.error(new Error("missing part")); return; }
+            const rd = o.body.getReader();
+            for(;;){ const r = await rd.read(); if(r.done) break; controller.enqueue(r.value); }
+          }
+          controller.close();
+        };
+        const rg = String(request.headers.get("range")||"");
+        if(!rg){
+          const stream = new ReadableStream({ start(c){ pump(parts.map(p=>({ key:p.key, off:0, len:p.size })), c).catch(e=>{ try{ c.error(e); }catch(_){} }); } });
+          const h = new Headers(baseH); h.set("content-length", String(total));
+          return new Response(stream, { status:200, headers:h });
+        }
+        const m = rg.match(/bytes=(\d*)-(\d*)/);
+        if(!m) return fail("bad range", 416);
+        let a = m[1]==="" ? 0 : parseInt(m[1],10), b = m[2]==="" ? total-1 : parseInt(m[2],10);
+        if(!(a >= 0) || !(b >= a) || a >= total){ const h = new Headers(baseH); h.set("content-range", "bytes */"+total); return new Response("range error", { status:416, headers:h }); }
+        if(b >= total) b = total-1;
+        const list = []; let pos = 0;
+        for(const p of parts){
+          const pe = pos + p.size - 1;
+          if(pe >= a && pos <= b) list.push({ key:p.key, off:Math.max(0, a-pos), len:Math.min(pe, b)-Math.max(pos, a)+1 });
+          pos = pe + 1;
+        }
+        const stream = new ReadableStream({ start(c){ pump(list, c).catch(e=>{ try{ c.error(e); }catch(_){} }); } });
+        const h = new Headers(baseH);
+        h.set("content-length", String(b-a+1));
+        h.set("content-range", "bytes "+a+"-"+b+"/"+total);
+        return new Response(stream, { status:206, headers:h });
+      }catch(e){ return fail("stream failed: "+String((e&&e.message)||e).slice(0,160), 502); }
     }
     // R2 presigned upload URLs: GET /club-sign?post=&i=&name=&type=&size=
     // Secrets (never in source): R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY
@@ -303,19 +416,45 @@ export default {
       // Returns count deleted (0 when R2 env vars are missing — row is still deleted).
       const r2Wipe = async (urls)=>{
         try{
+          let wiped = 0;
+          // Relative /club-stream manifest URLs (95MB..500MB big files):
+          // resolve the manifest via binding, delete parts + manifest.
+          try{
+            if(env && env.R2B){
+              const sk = [];
+              for(const u of (urls||[])){
+                const s = String(u||"");
+                const ki = s.indexOf("key=");
+                if(s.indexOf("/club-stream") !== 0 || ki < 0) continue;
+                let mk = "";
+                try{ mk = decodeURIComponent(s.slice(ki+4).split("&")[0]); }catch(e){ continue; }
+                if(!/^[A-Za-z0-9_]{1,80}\/manifest\.json$/.test(mk)) continue;
+                try{
+                  const mo = await env.R2B.get(mk);
+                  const man = mo ? await mo.json().catch(()=>null) : null;
+                  const dir = mk.slice(0, mk.length-14);
+                  const ps = (man && Array.isArray(man.parts)) ? man.parts : [];
+                  for(const p of ps){ if(p && typeof p.key === "string" && p.key.indexOf(dir+"/c") === 0) sk.push(p.key); }
+                  sk.push(mk);
+                }catch(e){}
+              }
+              if(sk.length){ try{ await env.R2B.delete(sk.slice(0,64)); wiped += sk.length; }catch(e){} }
+            }
+          }catch(e){}
           const RPUB = String((env&&env.R2_PUBLIC_URL)||"").replace(/\/+$/,"");
-          if(!RPUB) return 0;
+          if(!RPUB) return wiped;
           const keys = (urls||[]).map(u=>String(u||"")).filter(u=>u.indexOf(RPUB+"/")===0).map(u=>u.slice(RPUB.length+1)).filter(Boolean).slice(0,20);
-          if(!keys.length) return 0;
+          if(!keys.length) return wiped;
           // Binding first: no secrets needed at all.
-          if(env && env.R2B){ try{ await env.R2B.delete(keys); return keys.length; }catch(e){} }
+          if(env && env.R2B){ try{ await env.R2B.delete(keys); return wiped+keys.length; }catch(e){} }
           const R2E = String((env&&env.R2_ENDPOINT)||"").replace(/\/+$/,"");
           const host = R2E.replace(/^https?:\/\//i,"").split("/")[0];
           const bucket = String((env&&env.R2_BUCKET)||"");
           const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
           const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
-          if(!host || !bucket || !akid || !secret) return 0;
-          return await r2DeleteR2Keys({ host:host, bucket:bucket, keys:keys, akid:akid, secret:secret, region:"auto" });
+          if(!host || !bucket || !akid || !secret) return wiped;
+          try{ wiped += await r2DeleteR2Keys({ host:host, bucket:bucket, keys:keys, akid:akid, secret:secret, region:"auto" }); }catch(e){}
+          return wiped;
         }catch(e){ return 0; }
       };
       const prefPub = SURL+"/storage/v1/object/public/club-media/";

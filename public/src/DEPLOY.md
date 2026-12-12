@@ -55,5 +55,13 @@ Option B — Perchance hosting:
 
 ## 8. Cloudflare Worker env vars (Dashboard > Workers > worker > Settings > Variables and Secrets — NEVER in source/chat)
 - CLUB_OWNER_TOKEN (owner delete code), SUPABASE_URL, SUPABASE_SERVICE_KEY (server-side delete)
-- R2 uploads v106+: NO SECRETS NEEDED — Worker Settings > Bindings > Add > R2 Bucket > variable name R2B > select esmiringmax-media (also declared in wrangler.toml so repo deploys keep it). Client auto-uses it. Keep ONE public text var R2_PUBLIC_URL (needed so deletes can map URLs to keys). The old R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET vars are legacy fallback only (presigned PUT path).
+- R2 setup (one time, no secrets): Worker Settings > Bindings > Add > R2 Bucket > variable name R2B > select esmiringmax-media (also declared in wrangler.toml so repo deploys keep it). Client auto-uses it. Keep ONE public text var R2_PUBLIC_URL (needed so deletes can map old absolute URLs to keys). The old R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET vars are legacy fallback only (presigned PUT path).
+- R2 uploads v109+: one-shot direct PUT (?action=direct, <=95MB, most uploads).
+- R2 big files v110+: 95MB..500MB videos are sliced into 80MB chunks
+  (?action=chunk, one R2 object per chunk), sealed with a manifest
+  (?action=finish), and played back through GET /club-stream (Range
+  supported for scrubbing). Stored media URLs are RELATIVE
+  ("/club-stream?key=...") so they survive workers.dev subdomain moves.
+  Cancel wipes already-sent chunks (?action=abortbig); Owner delete
+  resolves the manifest and wipes parts + manifest via binding.
 - R2 self-test: on the phone open PinayClub18+ > owner > "Test R2 connection" — the Worker PUTs a tiny probe to the bucket and shows R2's EXACT error (SignatureDoesNotMatch = bad secret paste, InvalidAccessKeyId = bad key id, NoSuchBucket = bad bucket, 200 = credentials fine so the fault is browser/CORS).

@@ -4,7 +4,8 @@
 -- 3) Re-deploy. Uploads then go to the shared board instead of staying on one device.
 -- Free-tier note: ~1GB storage total. A single 999MB video nearly fills it —
 -- uploading two will fail on quota, so upgrade the project if the board gets busy.
--- 999MB cap in club.js (CB_MAXVID) + AI Movie upload must match the limit below.
+-- Caps: club.js allows 500MB videos via R2 binding (CB_MAXVID_R2); legacy
+-- Supabase-bucket path stays 150MB, so keep file_size_limit at 157286400.
 
 -- posts table
 create table if not exists public.club_posts (
