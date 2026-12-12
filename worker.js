@@ -159,7 +159,10 @@ export default {
     // NoSuchBucket = bad R2_BUCKET, AccessDenied = token lacks permission,
     // 200 = R2 side perfect (then the fault is browser/CORS, not credentials).
     if (url.pathname === "/club-r2test" && request.method === "GET") {
-      const fail = (msg, code) => new Response(JSON.stringify({ ok:false, error: msg }), { status: code||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      // diag helper: lengths + key-ID head ONLY (the head is already public in every
+      // presigned URL; lengths reveal pasted spaces/truncation without exposing values).
+      const diagOf = (a, s) => ({ build:"r2test-v105", akidLen:String(a||"").length, akidHead:String(a||"").slice(0,6), secretLen:String(s||"").length });
+      const fail = (msg, code, diag) => new Response(JSON.stringify(Object.assign({ ok:false, error: msg }, diag?{diag:diag}:{})), { status: code||400, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
       try{
         const want = (env && env.CLUB_OWNER_TOKEN) || "";
         if(!want || String(url.searchParams.get("token")||"") !== want) return fail("wrong owner code", 401);
@@ -168,7 +171,8 @@ export default {
         const bucket = String((env&&env.R2_BUCKET)||"");
         const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
         const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
-        if(!host || !bucket || !akid || !secret) return fail("R2 not configured (Worker env vars R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET)", 500);
+        const diag = diagOf(akid, secret);
+        if(!host || !bucket || !akid || !secret) return fail("R2 not configured (Worker env vars R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET)", 500, diag);
         const key = "_diag/r2test.txt";
         const s = await r2PresignPut({ host:host, bucket:bucket, key:key, ctype:"text/plain", akid:akid, secret:secret, region:"auto", expires:60 });
         let putStatus = 0, putCode = "", putMsg = "";
@@ -179,7 +183,7 @@ export default {
           const cm = xt.match(/<Code>([^<]*)<\/Code>/), mm = xt.match(/<Message>([^<]*)<\/Message>/);
           putCode = cm ? cm[1] : (pr.ok ? "OK" : "HTTP-"+pr.status);
           putMsg = (mm ? mm[1] : xt.slice(0,200)) || "";
-        }catch(e){ return fail("worker PUT failed: "+((e&&e.name)||"fetch-error")+" "+String((e&&e.message)||e).slice(0,160), 502); }
+        }catch(e){ return fail("worker PUT failed: "+((e&&e.name)||"fetch-error")+" "+String((e&&e.message)||e).slice(0,160), 502, diag); }
         let cleaned = false;
         try{
           const d = await r2AuthDelete({ host:host, bucket:bucket, key:key, akid:akid, secret:secret, region:"auto" });
@@ -187,7 +191,7 @@ export default {
           try{ await dr.arrayBuffer(); }catch(e){}
           cleaned = dr.ok || dr.status === 404;
         }catch(e){}
-        return new Response(JSON.stringify({ ok: putStatus === 200, putStatus: putStatus, r2code: putCode, r2message: putMsg, cleaned: cleaned }), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+        return new Response(JSON.stringify({ ok: putStatus === 200, putStatus: putStatus, r2code: putCode, r2message: putMsg, cleaned: cleaned, diag: diag }), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
       }catch(e){ return fail("self-test failed", 500); }
     }
     // Owner-only PinayClub18+ delete: POST /club-delete {token,id} or {token,action:"check"}.

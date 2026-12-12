@@ -428,8 +428,10 @@ function showOwner(){
       const r = await fetch("/club-r2test?token="+encodeURIComponent(ownerTok()));
       let j = null; try{ j = await r.json(); }catch(e){}
       if(!j) box.innerHTML = '<p class="bx-warn">No JSON reply (HTTP '+r.status+'). Worker too old? Re-push the latest ZIP.</p>';
-      else if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+'). Server-to-R2 works - uploads failing only in the browser means a browser/CORS issue, not credentials.</p>';
-      else box.innerHTML = '<p class="bx-warn">R2 exact error - status <b>'+esc(String(j.putStatus||r.status))+'</b>, code <b>'+esc(String(j.r2code||j.error||""))+'</b></p><p class="mut">'+esc(String(j.r2message||""))+'</p>';
+      const dg = (j&&(j.diag||null))||null;
+      const dgTxt = dg?('test '+dg.build+', key '+dg.akidHead+'... (len '+dg.akidLen+'), secret len '+dg.secretLen):'no diag (old worker? re-push latest ZIP)';
+      if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+'). Server-to-R2 works - uploads failing only in the browser means a browser/CORS issue, not credentials.</p><p class="mut">'+esc(dgTxt)+'</p>';
+      else box.innerHTML = '<p class="bx-warn">R2 exact error - status <b>'+esc(String(j.putStatus||r.status))+'</b>, code <b>'+esc(String(j.r2code||j.error||""))+'</b></p><p class="mut">'+esc(String(j.r2message||""))+'</p><p class="mut">'+esc(dgTxt)+' - key ID dapat 32 chars, secret 64; kung mas mahaba, may space sa paste.</p>';
     }catch(e){ box.innerHTML = '<p class="bx-warn">Request failed: '+esc(String((e&&e.message)||e))+'</p>'; }
     rt.disabled = false;
   };
