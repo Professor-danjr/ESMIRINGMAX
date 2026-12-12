@@ -3,3 +3,9 @@ compatibility_date = "2025-01-01"
 main = "worker.js"
 
 assets = { directory = "./public", binding = "ASSETS" }
+
+# R2 bucket binding: lets the Worker read/write the bucket with NO access keys.
+# (Same binding can also be added in Dashboard > Worker > Settings > Bindings.)
+[[r2_buckets]]
+binding = "R2B"
+bucket_name = "esmiringmax-media"

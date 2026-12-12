@@ -429,8 +429,9 @@ function showOwner(){
       let j = null; try{ j = await r.json(); }catch(e){}
       if(!j) box.innerHTML = '<p class="bx-warn">No JSON reply (HTTP '+r.status+'). Worker too old? Re-push the latest ZIP.</p>';
       const dg = (j&&(j.diag||null))||null;
-      const dgTxt = dg?('test '+dg.build+', key '+dg.akidHead+'... (len '+dg.akidLen+'), secret len '+dg.secretLen):'no diag (old worker? re-push latest ZIP)';
-      if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+'). Server-to-R2 works - uploads failing only in the browser means a browser/CORS issue, not credentials.</p><p class="mut">'+esc(dgTxt)+'</p>';
+      const via = (j&&(j.via||""))||"";
+      const dgTxt = dg?('test '+dg.build+(via?'/'+via:'')+', key '+dg.akidHead+'... (len '+dg.akidLen+'), secret len '+dg.secretLen):'no diag (old worker? re-push latest ZIP)';
+      if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+(via==="binding"?', via R2 binding - no keys needed':'')+'). Server-to-R2 works - uploads failing only in the browser means a browser/CORS issue, not credentials.</p><p class="mut">'+esc(dgTxt)+'</p>';
       else box.innerHTML = '<p class="bx-warn">R2 exact error - status <b>'+esc(String(j.putStatus||r.status))+'</b>, code <b>'+esc(String(j.r2code||j.error||""))+'</b></p><p class="mut">'+esc(String(j.r2message||""))+'</p><p class="mut">'+esc(dgTxt)+' - key ID dapat 32 chars, secret 64; kung mas mahaba, may space sa paste.</p>';
     }catch(e){ box.innerHTML = '<p class="bx-warn">Request failed: '+esc(String((e&&e.message)||e))+'</p>'; }
     rt.disabled = false;
@@ -514,7 +515,7 @@ function showUpload(){
           paint(i, 0.2, "Uploading file "+(i+1)+"/"+recs.length+"\u2026");
           const onFrac = frac=>paint(i, 0.2+frac*0.8, "Uploading file "+(i+1)+"/"+recs.length+" \u2022 "+Math.round(frac*100)+"%");
           const url = r2
-            ? await r2UploadXHR(r2, id, i, blob, recs[i].name, recs[i].type, onFrac, cancelled)
+            ? await r2UploadSmart(r2, id, i, blob, recs[i].name, recs[i].type, onFrac, cancelled)
             : await sbUploadXHR(sb, id, i, blob, recs[i].name, recs[i].type, onFrac, cancelled);
           media.push({ name: recs[i].name, type: recs[i].type, size: recs[i].size, url: url });
           paint(i+1, 0, "Uploaded "+(i+1)+"/"+recs.length);
@@ -618,6 +619,67 @@ function r2UploadXHR(r2, postId, i, blob, name, type, onFrac, cancelled){
   }));
 }
 
+// R2 binding upload (NO secrets, NO CORS): same-origin relay through our Worker.
+// The file is sliced into 8MB parts, POSTed to /club-upload, relayed by the
+// Worker into the bound bucket (multipart). Progress + cancel like the old path.
+// Falls back to presigned PUT when the worker has no R2B binding yet.
+let r2BindCache = null; // null = unpinged, true/false = binding present or not
+async function r2BindingPing(){
+  if(r2BindCache !== null) return r2BindCache;
+  try{
+    const r = await fetch(location.origin+"/club-upload?action=ping");
+    const j = await r.json().catch(()=>null);
+    r2BindCache = !!(j && j.binding);
+  }catch(e){ r2BindCache = false; }
+  return r2BindCache;
+}
+async function r2BindingUpload(postId, i, blob, name, type, onFrac, cancelled){
+  const ctype = String(type||(blob&&blob.type)||"application/octet-stream");
+  const size = (blob&&blob.size)||0;
+  if(!(size > 0)) throw new Error("Empty file.");
+  if(size > 999*1024*1024) throw new Error("Video too big (max 999MB): "+String(name||"file"));
+  const st = await (await fetch(location.origin+"/club-upload?action=start", {
+    method:"POST", headers:{ "Content-Type":"application/json" },
+    body: JSON.stringify({ post:String(postId), i:String(i), name:String(name||"file"), type:ctype, size:size })
+  })).json().catch(()=>null);
+  if(!st || !st.uploadId || !st.key) throw new Error("R2 relay not ready: "+((st&&st.error)||"missing binding (Worker Settings > Bindings > R2 bucket R2B)")+".");
+  const partSize = (+st.partSize)||8388608;
+  const n = Math.max(1, Math.ceil(size/partSize));
+  const etags = [];
+  let sentAbort = false;
+  const abortRemote = ()=>{ if(sentAbort) return; sentAbort = true;
+    try{ fetch(location.origin+"/club-upload?action=abort", { method:"POST", headers:{ "Content-Type":"application/json" }, body: JSON.stringify({ uploadId:st.uploadId, key:st.key }) }); }catch(e){} };
+  cancelled.abort = ()=>{ cancelled.no = true; abortRemote(); };
+  try{
+    for(let p=1;p<=n;p++){
+      if(cancelled.no) throw new Error("cancelled");
+      const a = (p-1)*partSize, b = Math.min(size, p*partSize);
+      const pr = await fetch(location.origin+"/club-upload?action=part&uploadId="+encodeURIComponent(st.uploadId)+"&key="+encodeURIComponent(st.key)+"&part="+p,
+        { method:"POST", headers:{ "Content-Type": ctype }, body: blob.slice(a, b) });
+      const pj = await pr.json().catch(()=>null);
+      if(!pr.ok || !pj || !pj.etag) throw new Error("R2 part "+p+"/"+n+" failed ("+pr.status+").");
+      etags.push({ partNumber:p, etag:pj.etag });
+      if(onFrac){ try{ onFrac(b/size); }catch(err){} }
+    }
+    if(cancelled.no) throw new Error("cancelled");
+    const dn = await (await fetch(location.origin+"/club-upload?action=done", {
+      method:"POST", headers:{ "Content-Type":"application/json" },
+      body: JSON.stringify({ uploadId:st.uploadId, key:st.key, parts:etags })
+    })).json().catch(()=>null);
+    if(!dn || !dn.ok) throw new Error("R2 finalize failed: "+((dn&&dn.error)||"unknown")+".");
+    const base = (r2Cfg()||{}).base || "";
+    if(!base) throw new Error("Set R2_PUBLIC_URL in stack-config to finish.");
+    return base+"/"+st.key.split("/").map(encodeURIComponent).join("/");
+  }catch(e){ if((e&&e.message)!=="cancelled") abortRemote(); throw e; }
+  finally{ cancelled.abort = null; }
+}
+// Smart R2 path: binding relay when the worker has it (no keys, no CORS),
+// otherwise the legacy presigned PUT.
+async function r2UploadSmart(r2, postId, i, blob, name, type, onFrac, cancelled){
+  if(await r2BindingPing()) return r2BindingUpload(postId, i, blob, name, type, onFrac, cancelled);
+  return r2UploadXHR(r2, postId, i, blob, name, type, onFrac, cancelled);
+}
+
 // ---------- 18+ age gate ----------
 let ageMem = false; // in-memory fallback when browser storage is blocked (e.g. Brave shields)
 function ageOk(){
@@ -675,5 +737,5 @@ function route(path){
   if(m) return showPost(m[1]), true;
   return showHome(), true;
 }
-window.ESM_Club = { route:route, gateEntry:gateEntry };
+window.ESM_Club = { route:route, gateEntry:gateEntry, upR2:r2BindingUpload, upPing:r2BindingPing, upSmart:r2UploadSmart };
 })();

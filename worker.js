@@ -121,6 +121,65 @@ export default {
         return new Response("proxy fail", { status: (e && e.name === "TimeoutError") ? 504 : 502 });
       }
     }
+    // R2 binding upload (NO secrets, NO CORS): POST /club-upload?action=...
+    // The browser chunks the file and POSTs parts same-origin; the Worker relays
+    // them into the bound bucket via multipart upload. Needs ONE dashboard step:
+    // Worker Settings > Bindings > Add > R2 Bucket > variable name R2B >
+    // select the bucket (also declared in wrangler.toml so repo deploys keep it).
+    // Only R2_PUBLIC_URL (public text var, for deletes) remains — zero secrets.
+    if (url.pathname === "/club-upload") {
+      const ju = (obj, code) => new Response(JSON.stringify(obj), { status: code||200, headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+      try{
+        const B = env && env.R2B;
+        const action = String(url.searchParams.get("action")||"");
+        if(action === "ping") return ju({ ok:true, binding: !!B });
+        if(!B) return ju({ ok:false, error:"no R2 binding (Worker Settings > Bindings > add R2 bucket as R2B)" }, 501);
+        if(action === "start"){
+          let body = null; try{ body = await request.json(); }catch(e){ return ju({ ok:false, error:"bad request" }, 400); }
+          const post = String((body&&body.post)||"");
+          const idx = String((body&&body.i)||"");
+          const name = String((body&&body.name)||"file");
+          const type = String((body&&body.type)||"");
+          const size = parseInt(String((body&&body.size)||"0"), 10);
+          if(!/^[A-Za-z0-9]{1,64}$/.test(post)) return ju({ ok:false, error:"bad post" }, 400);
+          if(!/^\d{1,2}$/.test(idx) || (+idx) > 19) return ju({ ok:false, error:"bad index" }, 400);
+          if(!/^(image\/(jpeg|png|webp|gif)|video\/[a-z0-9.+-]+)$/i.test(type)) return ju({ ok:false, error:"bad type (photos + videos only)" }, 400);
+          if(!(size > 0) || size > 999*1024*1024) return ju({ ok:false, error:"bad size (max 999MB)" }, 400);
+          const safe = name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-").slice(-60) || "file";
+          const key = post+"/"+idx+"_"+Date.now().toString(36)+"_"+safe;
+          const partSize = 8*1024*1024;
+          const mpu = await B.createMultipartUpload(key, { httpMetadata: { contentType: type.toLowerCase() } });
+          return ju({ ok:true, uploadId: mpu.uploadId, key:key, partSize:partSize });
+        }
+        if(action === "part"){
+          const uploadId = String(url.searchParams.get("uploadId")||"");
+          const key = String(url.searchParams.get("key")||"");
+          const pn = parseInt(String(url.searchParams.get("part")||"0"), 10);
+          if(!uploadId || !key || !(pn >= 1) || pn > 10000) return ju({ ok:false, error:"bad part" }, 400);
+          const buf = await request.arrayBuffer();
+          if(!buf || !buf.byteLength || buf.byteLength > 32*1024*1024) return ju({ ok:false, error:"bad chunk" }, 400);
+          const up = await B.uploadPart(key, uploadId, pn, buf);
+          return ju({ ok:true, etag: up.etag, partNumber: up.partNumber||pn });
+        }
+        if(action === "done"){
+          let body = null; try{ body = await request.json(); }catch(e){ return ju({ ok:false, error:"bad request" }, 400); }
+          const uploadId = String((body&&body.uploadId)||"");
+          const key = String((body&&body.key)||"");
+          const parts = Array.isArray(body&&body.parts) ? body.parts : [];
+          if(!uploadId || !key || !parts.length) return ju({ ok:false, error:"bad complete" }, 400);
+          const sorted = parts.map(p=>({ partNumber:(+p.partNumber)||0, etag:String(p.etag||"") })).filter(p=>p.partNumber>=1&&p.etag).sort((a,b)=>a.partNumber-b.partNumber);
+          if(!sorted.length) return ju({ ok:false, error:"bad parts" }, 400);
+          await B.completeMultipartUpload(key, uploadId, sorted);
+          return ju({ ok:true, key:key });
+        }
+        if(action === "abort"){
+          let body = null; try{ body = await request.json(); }catch(e){}
+          try{ if(body&&body.uploadId&&body.key) await B.abortMultipartUpload(String(body.key), String(body.uploadId)); }catch(e){}
+          return ju({ ok:true });
+        }
+        return ju({ ok:false, error:"bad action" }, 400);
+      }catch(e){ return ju({ ok:false, error:"upload relay failed" }, 502); }
+    }
     // R2 presigned upload URLs: GET /club-sign?post=&i=&name=&type=&size=
     // Secrets (never in source): R2_ACCESS_KEY_ID + R2_SECRET_ACCESS_KEY
     // (+ R2_ENDPOINT / R2_BUCKET / R2_PUBLIC_URL) as Worker env vars.
@@ -172,6 +231,18 @@ export default {
         const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
         const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
         const diag = diagOf(akid, secret);
+        // Binding self-test FIRST: proves end-to-end with ZERO secrets.
+        if(env && env.R2B){
+          try{
+            const tk = "_diag/r2test.txt";
+            await env.R2B.put(tk, "r2-ok", { httpMetadata:{ contentType:"text/plain" } });
+            let txt = "";
+            try{ const got = await env.R2B.get(tk); txt = got ? await got.text() : ""; }catch(e){}
+            try{ await env.R2B.delete(tk); }catch(e){}
+            if(txt === "r2-ok") return new Response(JSON.stringify({ ok:true, putStatus:200, r2code:"OK", r2message:"binding round-trip", cleaned:true, via:"binding", diag:diag }), { headers: { "content-type":"application/json", "access-control-allow-origin":"*" } });
+            return fail("binding round-trip mismatch", 502, diag);
+          }catch(e){ return fail("binding error: "+String((e&&e.message)||e).slice(0,160), 502, diag); }
+        }
         if(!host || !bucket || !akid || !secret) return fail("R2 not configured (Worker env vars R2_ACCESS_KEY_ID / R2_SECRET_ACCESS_KEY / R2_ENDPOINT / R2_BUCKET)", 500, diag);
         const key = "_diag/r2test.txt";
         const s = await r2PresignPut({ host:host, bucket:bucket, key:key, ctype:"text/plain", akid:akid, secret:secret, region:"auto", expires:60 });
@@ -216,14 +287,17 @@ export default {
       const r2Wipe = async (urls)=>{
         try{
           const RPUB = String((env&&env.R2_PUBLIC_URL)||"").replace(/\/+$/,"");
+          if(!RPUB) return 0;
+          const keys = (urls||[]).map(u=>String(u||"")).filter(u=>u.indexOf(RPUB+"/")===0).map(u=>u.slice(RPUB.length+1)).filter(Boolean).slice(0,20);
+          if(!keys.length) return 0;
+          // Binding first: no secrets needed at all.
+          if(env && env.R2B){ try{ await env.R2B.delete(keys); return keys.length; }catch(e){} }
           const R2E = String((env&&env.R2_ENDPOINT)||"").replace(/\/+$/,"");
           const host = R2E.replace(/^https?:\/\//i,"").split("/")[0];
           const bucket = String((env&&env.R2_BUCKET)||"");
           const akid = String((env&&env.R2_ACCESS_KEY_ID)||"");
           const secret = String((env&&env.R2_SECRET_ACCESS_KEY)||"");
-          if(!RPUB || !host || !bucket || !akid || !secret) return 0;
-          const keys = (urls||[]).map(u=>String(u||"")).filter(u=>u.indexOf(RPUB+"/")===0).map(u=>u.slice(RPUB.length+1)).filter(Boolean).slice(0,20);
-          if(!keys.length) return 0;
+          if(!host || !bucket || !akid || !secret) return 0;
           return await r2DeleteR2Keys({ host:host, bucket:bucket, keys:keys, akid:akid, secret:secret, region:"auto" });
         }catch(e){ return 0; }
       };
