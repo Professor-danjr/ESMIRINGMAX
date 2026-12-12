@@ -405,7 +405,7 @@ async function showPost(id){
 function showOwner(){
   viewEl().innerHTML = adsTop()+cinemaBar()+
     '<nav class="bc"><a href="#/">Home</a><b>/</b><a href="#/club/">PinayClub18+</a><b>/</b><span>Owner</span></nav>'+
-    '<section class="bx-whead"><h1>Owner</h1><p class="mut">Only the owner can delete shared posts. The code stays on this device — it is never uploaded.</p></section>'+
+    '<section class="bx-whead"><h1>Owner</h1><p class="mut">Only the owner can delete shared posts. The code stays on this device - it is never uploaded.</p></section>'+
     '<section class="cb-form">'+
     (ownerMode()
       ? '<div class="bx-note" id="cbOwnerMsg"><p>Owner mode is ON on this device. You will see Delete on shared posts.</p></div>'+
@@ -423,13 +423,13 @@ function showOwner(){
   const rt = document.getElementById("cbR2Test");
   if(rt) rt.onclick = async ()=>{
     const box = document.getElementById("cbR2Out");
-    rt.disabled = true; box.hidden = false; box.innerHTML = '<p class="mut">Testing R2 from the server…</p>';
+    rt.disabled = true; box.hidden = false; box.innerHTML = '<p class="mut">Testing R2 from the server...</p>';
     try{
       const r = await fetch("/club-r2test?token="+encodeURIComponent(ownerTok()));
       let j = null; try{ j = await r.json(); }catch(e){}
       if(!j) box.innerHTML = '<p class="bx-warn">No JSON reply (HTTP '+r.status+'). Worker too old? Re-push the latest ZIP.</p>';
-      else if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+'). Server-to-R2 works — uploads failing only in the browser means a browser/CORS issue, not credentials.</p>';
-      else box.innerHTML = '<p class="bx-warn">R2 exact error — status <b>'+esc(String(j.putStatus||r.status))+'</b>, code <b>'+esc(String(j.r2code||j.error||""))+'</b></p><p class="mut">'+esc(String(j.r2message||""))+'</p>';
+      else if(j.ok) box.innerHTML = '<p>R2 says: <b>200 OK</b> ('+esc(String(j.r2code||""))+'). Server-to-R2 works - uploads failing only in the browser means a browser/CORS issue, not credentials.</p>';
+      else box.innerHTML = '<p class="bx-warn">R2 exact error - status <b>'+esc(String(j.putStatus||r.status))+'</b>, code <b>'+esc(String(j.r2code||j.error||""))+'</b></p><p class="mut">'+esc(String(j.r2message||""))+'</p>';
     }catch(e){ box.innerHTML = '<p class="bx-warn">Request failed: '+esc(String((e&&e.message)||e))+'</p>'; }
     rt.disabled = false;
   };
