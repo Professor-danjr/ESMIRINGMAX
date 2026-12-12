@@ -1,5 +1,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="src/bx-base.css?v=113">
+<link rel="icon" type="image/png" href="src/images/logo.png">
+<link rel="apple-touch-icon" href="src/images/logo.png">
+<link rel="stylesheet" href="src/bx-base.css?v=117">
 <style>
 body{text-align:left;padding-bottom:70px}
 body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp')!important}
@@ -11,6 +13,8 @@ body::before{background-image:url('https://bibamax.ph/img/assets/bg-mosaic.webp'
 .bx-warn{background:#3b1d1d;border:1px solid #7f2d2d;color:#ffd7d7;padding:10px 12px;border-radius:6px;font-size:13px}
 .bx-brand-txt{font-weight:900;letter-spacing:.05em;font-size:18px;color:#fff;white-space:nowrap}
 .bx-brand-txt b{color:var(--acc2)}
+.brand{display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.brand-logo{width:30px;height:30px;border-radius:8px;display:block}
 @media(max-width:420px){.bx-brand-txt{font-size:16px;letter-spacing:.04em}}
 .bnav{position:fixed;left:0;right:0;bottom:0;z-index:90;display:flex;background:var(--bnav-bg);border-top:1px solid var(--line);backdrop-filter:blur(10px);padding-bottom:env(safe-area-inset-bottom)}
 .bnav a{flex:1;text-align:center;padding:9px 2px 8px;font-size:10.5px;font-weight:700;color:var(--mut)}
@@ -385,10 +389,10 @@ body.rv-mode .bnav{display:none}
 .esm-ad-tag{display:block;font-size:10px;letter-spacing:.12em;color:var(--mut);text-transform:uppercase;margin-bottom:4px}
 .esm-ad-body{display:flex;justify-content:center}
 .esm-ad-body ins,.esm-ad-body iframe,.esm-ad-body img{max-width:100%}
-/* top slot stays a small banner no matter what the network serves (creatives can resize same-origin iframes) */
-.esm-ad[data-ad="top"]{max-width:340px!important}
-.esm-ad[data-ad="top"] .esm-ad-body{max-height:62px!important;overflow:hidden!important}
-.esm-ad[data-ad="top"] iframe{width:320px!important;max-width:100%!important;height:50px!important;border:0}
+/* top + bottom slots stay small banners no matter what the network serves (creatives can resize same-origin iframes) */
+.esm-ad[data-ad="top"],.esm-ad[data-ad="bottom"]{max-width:340px!important}
+.esm-ad[data-ad="top"] .esm-ad-body,.esm-ad[data-ad="bottom"] .esm-ad-body{max-height:62px!important;overflow:hidden!important}
+.esm-ad[data-ad="top"] iframe,.esm-ad[data-ad="bottom"] iframe{width:320px!important;max-width:100%!important;height:50px!important;border:0}
 #esmSticky{position:fixed;left:0;right:0;bottom:56px;z-index:95;background:var(--bnav-bg);border-top:1px solid var(--line);padding:16px 8px 8px;text-align:center;backdrop-filter:blur(10px)}
 #esmStickyX{position:absolute;top:0;right:6px;border:0;background:none;color:var(--mut);font-size:12px;padding:4px 8px;cursor:pointer}
 body.has-sticky{padding-bottom:190px}
@@ -470,7 +474,7 @@ body.has-sticky{padding-bottom:190px}
 #cbGo{margin-top:12px}
 </style>
 <header class="top"><div class="wrap hd">
-<a class="brand" href="#/" aria-label="Esmiringmax Home"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span></a>
+<a class="brand" href="#/" aria-label="Esmiringmax Home"><img class="brand-logo" src="src/images/logo.png" alt="ESMIRINGMAX logo"><span class="bx-brand-txt">ESMIRING<b>MAX</b></span></a>
 <nav class="nav" aria-label="Primary">
 <a href="#/" data-nav="/">Home</a>
 <a href="#/movies/" data-nav="/movies/">Movies</a>
@@ -516,13 +520,13 @@ body.has-sticky{padding-bottom:190px}
 <a href="#/movy/search" id="mvNavSearch"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Search</a>
 </nav>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.13/dist/hls.light.min.js"></script>
-<script src="src/stack-config.js?v=113"></script>
-<script src="src/visits.js?v=113"></script>
-<script src="src/backend.js?v=113"></script>
-<script src="src/ads.js?v=113"></script>
-<script src="src/sine.js?v=113"></script>
-<script src="src/movy.js?v=113"></script>
-<script src="src/club.js?v=113"></script>
-<script src="src/owner.js?v=113"></script>
-<script src="src/presence.js?v=113"></script>
-<script src="src/app.js?v=113"></script>
+<script src="src/stack-config.js?v=117"></script>
+<script src="src/visits.js?v=117"></script>
+<script src="src/backend.js?v=117"></script>
+<script src="src/ads.js?v=117"></script>
+<script src="src/sine.js?v=117"></script>
+<script src="src/movy.js?v=117"></script>
+<script src="src/club.js?v=117"></script>
+<script src="src/owner.js?v=117"></script>
+<script src="src/presence.js?v=117"></script>
+<script src="src/app.js?v=117"></script>

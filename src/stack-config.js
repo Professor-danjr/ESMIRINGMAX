@@ -1,5 +1,5 @@
 /* ESMIRINGMAX stack config — dev edits this one file. End users see nothing here. */
-window.ESM_BUILD = "V1-ESMI2026 \u2022 v113";
+window.ESM_BUILD = "V1-ESMI2026 \u2022 v117";
 window.ESM_STACK = {
   APP_NAME: "ESMIRINGMAX",
   GITHUB_REPO: "",               // e.g. "user/esmiringmax"
@@ -23,6 +23,16 @@ window.ESM_STACK = {
   };
 </script>
 <script data-cfasync="false" src="https://carwheelcn.com/22/d13ac40d367b167a7836183ebf9dc55a"></script>`,       // banner under header, all pages (e.g. 320x100 responsive)
+    bottom: `<script>
+  atOptions = {
+    'key' : 'd13ac40d367b167a7836183ebf9dc55a',
+    'format' : 'iframe',
+    'height' : 50,
+    'width' : 320,
+    'params' : {}
+  };
+</script>
+<script data-cfasync="false" src="https://carwheelcn.com/22/d13ac40d367b167a7836183ebf9dc55a"></script>`,    // banner at bottom of landing page (same creative as top; paste a different code to change it)
     player: `<script>
   atOptions = {
     'key' : '8918351f54ac007c4cbd0300ba5a5039',

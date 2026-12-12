@@ -266,7 +266,7 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/aim/"><img src="'+(window.ESM_AIM?window.ESM_AIM.art:"")+'" alt="Eporner"><span>EPORNER</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/sbb/"><img src="'+(window.ESM_SBB?window.ESM_SBB.art:"")+'" alt="SarapBby"><span>SARAPBBY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/hdh/"><img src="'+(window.ESM_HDH?window.ESM_HDH.art:"")+'" alt="MoviesHDHub"><span>MOVIESHDHUB</span><small>Tap to enter &rsaquo;</small></a>'+
-    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p></div>';
+    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p>'+(window.ESM_Ads?window.ESM_Ads.slot("bottom"):"")+'</div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
   gateAgeDelegate(document.querySelector(".esm-gate"));

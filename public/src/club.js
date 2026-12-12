@@ -5,6 +5,13 @@
 (() => {
 const viewEl = () => document.getElementById("bxView");
 const esc = s => String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+// Custom video player icons (inline SVG = no font/glyph risk, ASCII-safe).
+const CB_SVG_PLAY = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const CB_SVG_PAUSE = '<svg width="26" height="26" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+const CB_SVG_FSMALL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5v14l11-7z"/></svg>';
+const CB_SVG_PSMALL = '<svg width="15" height="15" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>';
+const CB_SVG_FS = '<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z"/></svg>';
+function cbFmtT(s){ s = Math.max(0, Math.floor(Number(s)||0)); return Math.floor(s/60)+":"+String(s%60).padStart(2,"0"); }
 const kvFolder = () => { try{ const r = window.root||null; return (r && r.kv && r.kv.club18) || null; }catch(e){ return null; } };
 // ---------- Supabase (shared board) ----------
 function sbCfg(){
@@ -240,12 +247,18 @@ async function showPost(id){
   const slides = p.files.map((f,i)=>{
     const url = fileUrl(f);
     if(isVideo(f.type)){
-      // NO `controls` until first tap: Chrome's native overlay play button is
-      // what strands at the slide's left edge (painted mid-flight/at a
-      // straddle, then never repositioned). Our own tap-to-play overlay is
-      // normal DOM — it can never misplace. Tap adds controls + plays.
-      return '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;position:relative;transform:translateZ(0)"><video src="'+esc(url)+'" playsinline preload="metadata" controlsList="nodownload" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto" data-cbv="1"></video>'+
-      '<button class="cb-play" data-i="'+i+'" aria-label="play video '+(i+1)+'" style="position:absolute;inset:0;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(0,0,0,0);border:0;padding:0;cursor:pointer;z-index:2"><span style="width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.95);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 18px rgba(0,0,0,.5)"><span style="width:0;height:0;border-top:11px solid transparent;border-bottom:11px solid transparent;border-left:18px solid #111;margin-left:5px"></span></span></button></div>';
+      // Custom player: NO native `controls` ever. The center button (+ the
+      // small bar toggle) is the ONLY play/pause — tapping the video surface
+      // itself never pauses, so light touches can't interrupt playback.
+      // Seek bar + time + fullscreen live in the bottom bar; swipes still work.
+      return '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;position:relative;transform:translateZ(0)"><div class="cb-vwrap" style="position:relative;width:100%"><video src="'+esc(url)+'" playsinline preload="metadata" disablepictureinpicture style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto" data-cbv="1"></video>'+
+      '<button class="cb-play" data-i="'+i+'" aria-label="play or pause video '+(i+1)+'" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:64px;height:64px;border-radius:50%;background:rgba(255,255,255,.95);color:#111;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 18px rgba(0,0,0,.5);border:0;padding:0;cursor:pointer;z-index:2">'+CB_SVG_PLAY+'</button>'+
+      '<div class="cb-bar" style="position:absolute;left:0;right:0;bottom:0;z-index:2;display:flex;align-items:center;gap:8px;padding:6px 10px;background:linear-gradient(transparent,rgba(0,0,0,.8))">'+
+      '<button class="cb-tgl" aria-label="play or pause" style="background:none;border:0;color:#fff;cursor:pointer;padding:4px;display:flex">'+CB_SVG_FSMALL+'</button>'+
+      '<input class="cb-seek" type="range" min="0" max="1000" value="0" step="1" aria-label="seek" style="flex:1;accent-color:#24b6ff;cursor:pointer">'+
+      '<span class="cb-time" style="color:#fff;font-size:11px;font-weight:800;white-space:nowrap">0:00</span>'+
+      '<button class="cb-fs" aria-label="fullscreen" style="background:none;border:0;color:#fff;cursor:pointer;padding:4px;display:flex">'+CB_SVG_FS+'</button>'+
+      '</div></div></div>';
     }
     return '<div class="cb-slide" style="flex:0 0 100%;width:100%;max-width:100%;min-width:0;overflow:hidden;background:#000;transform:translateZ(0)"><img src="'+esc(url)+'" alt="" draggable="false" style="width:100%;height:auto;max-width:100%;min-width:0;flex-shrink:0;display:block;background:#000;margin:0 auto"></div>';
   }).join("");
@@ -299,13 +312,6 @@ async function showPost(id){
     // restore, subpixel drift), ease to the exact snap point so no neighbour
     // sliver (play button slice) ever peeks at the edge.
     if(Math.abs(raw - i*w) > 8){ try{ slider.scrollTo({ left: i*w, behavior:"auto" }); }catch(e){ slider.scrollLeft = i*w; } }
-    // settle: restore controls stripped for the flight — they rebuild at the
-    // now-exact geometry, so a stranded native overlay can never survive a swipe.
-    slider.querySelectorAll("video").forEach(v=>{
-      if(v._wc && !v.hasAttribute("controls")){ try{ v.setAttribute("controls",""); }catch(e){} }
-      v._wc = false;
-    });
-    slider._fly = false;
     if(count) count.textContent = (i+1)+" / "+p.files.length;
     if(tagL) tagL.textContent = (i+1)+" / "+p.files.length;
     const dotsEl = document.getElementById("cbDots");
@@ -315,19 +321,8 @@ async function showPost(id){
     slider.querySelectorAll("video").forEach((v,k)=>{ if(k!==i && !v.paused){ try{v.pause();}catch(e){} } });
   };
   slider.addEventListener("scroll", ()=>{
-    // flight: strip native controls while gliding — nothing native stays on
-    // screen that Chrome could paint at a straddle position and strand.
-    if(!slider._fly){
-      slider._fly = true;
-      slider.querySelectorAll("video").forEach(v=>{
-        if(v.hasAttribute("controls")){ v._wc = true; v.removeAttribute("controls"); }
-      });
-    }
     clearTimeout(slider._t); slider._t = setTimeout(update,120);
   }, {passive:true});
-  // pause everything the moment a swipe starts: fewer moving compositor layers
-  // while the slider moves (Android paints stale overlay slices otherwise).
-  slider.addEventListener("touchstart", ()=>{ slider.querySelectorAll("video").forEach(v=>{ try{ if(!v.paused) v.pause(); }catch(e){} }); }, {passive:true});
   // hidden diagnostic: tap the "i / N" counter 5x fast → overlay with live
   // player metrics (for glitch screenshots). Tap it again 5x to hide.
   let tapN = 0, tapT = 0;
@@ -373,19 +368,44 @@ async function showPost(id){
   if(dotsEl0) dotsEl0.querySelectorAll(".cb-dot").forEach(d=>{ d.onclick = ()=>goTo(Number(d.getAttribute("data-i")||"0")); });
   const stripEl0 = document.getElementById("cbStrip");
   if(stripEl0) stripEl0.querySelectorAll(".cb-th2").forEach(b=>{ b.onclick = ()=>goTo(Number(b.getAttribute("data-i")||"0")); });
-  // tap-to-play: the custom overlay owns the unstarted UI. First tap adds
-  // native controls + plays (geometry is settled — no swipe in flight on a
-  // tap — so Chrome paints its UI at the correct position from the start).
-  slider.querySelectorAll(".cb-play").forEach(btn=>{
-    btn.onclick = ()=>{
-      const slide = btn.parentElement;
-      const v = slide ? slide.querySelector("video") : null;
-      if(!v) return;
-      try{ v.setAttribute("controls",""); }catch(e){}
-      v._wc = false;
-      btn.remove();
-      try{ const pr = v.play(); if(pr && pr.catch) pr.catch(()=>{}); }catch(e){}
+  // Custom player wiring: the center button (+ small bar toggle) is the ONLY
+  // play/pause. Tapping the video surface never toggles — accidental touches
+  // can't pause. Per-slide seek bar + time + fullscreen included.
+  slider.querySelectorAll(".cb-slide").forEach(slide=>{
+    const v = slide.querySelector("video"); if(!v) return;
+    const big = slide.querySelector(".cb-play");
+    const tgl = slide.querySelector(".cb-tgl");
+    const seek = slide.querySelector(".cb-seek");
+    const time = slide.querySelector(".cb-time");
+    const fsb = slide.querySelector(".cb-fs");
+    const paint = ()=>{
+      const playing = !v.paused && !v.ended;
+      if(big) big.innerHTML = playing ? CB_SVG_PAUSE : CB_SVG_PLAY;
+      if(tgl) tgl.innerHTML = playing ? CB_SVG_PSMALL : CB_SVG_FSMALL;
     };
+    const toggle = ()=>{
+      if(v.paused || v.ended){ try{ const pr = v.play(); if(pr && pr.catch) pr.catch(()=>{}); }catch(e){} }
+      else{ try{ v.pause(); }catch(e){} }
+    };
+    if(big) big.onclick = e=>{ if(e) e.stopPropagation(); toggle(); };
+    if(tgl) tgl.onclick = e=>{ if(e) e.stopPropagation(); toggle(); };
+    v.addEventListener("play", paint);
+    v.addEventListener("pause", paint);
+    v.addEventListener("ended", paint);
+    const paintT = ()=>{
+      const d = Number(v.duration)||0, c = Number(v.currentTime)||0;
+      if(time) time.textContent = cbFmtT(c)+(d > 0 ? " / "+cbFmtT(d) : "");
+      if(seek && !seek._drag && d > 0){ try{ seek.value = String(Math.round(c/d*1000)); }catch(err){} }
+    };
+    v.addEventListener("loadedmetadata", paintT);
+    v.addEventListener("timeupdate", paintT);
+    if(seek){
+      seek.addEventListener("pointerdown", ()=>{ seek._drag = true; });
+      seek.addEventListener("pointerup", ()=>{ seek._drag = false; });
+      seek.addEventListener("input", ()=>{ const d = Number(v.duration)||0; if(d > 0){ try{ v.currentTime = (Number(seek.value)||0)/1000*d; }catch(err){} } });
+    }
+    if(fsb) fsb.onclick = e=>{ if(e) e.stopPropagation(); try{ if(document.fullscreenElement){ if(document.exitFullscreen) document.exitFullscreen().catch(()=>{}); } else if(slide.requestFullscreen) slide.requestFullscreen().catch(()=>{}); }catch(err){} };
+    paint(); paintT();
   });
   // deterministic start (beats refresh scroll-restore landing between slides)
   // + re-settle after video metadata arrives (intrinsic size can shift layout).
