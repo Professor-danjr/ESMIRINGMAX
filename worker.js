@@ -132,7 +132,7 @@ export default {
       try{
         const B = env && env.R2B;
         const action = String(url.searchParams.get("action")||"");
-        if(action === "ping") return ju({ ok:true, binding: !!B });
+        if(action === "ping") return ju({ ok:true, binding: !!B, proto: (B && B.constructor && B.constructor.name)||typeof B, hasCreate: !!(B&&B.createMultipartUpload), hasPart: !!(B&&B.uploadPart), hasComplete: !!(B&&B.completeMultipartUpload), hasPut: !!(B&&B.put) });
         if(!B) return ju({ ok:false, error:"no R2 binding (Worker Settings > Bindings > add R2 bucket as R2B)" }, 501);
         if(action === "start"){
           let body = null; try{ body = await request.json(); }catch(e){ return ju({ ok:false, error:"bad request" }, 400); }
