@@ -620,8 +620,10 @@ function r2UploadXHR(r2, postId, i, blob, name, type, onFrac, cancelled){
 }
 
 // R2 binding upload (NO secrets, NO CORS): same-origin relay through our Worker.
-// The file is sliced into 8MB parts, POSTed to /club-upload, relayed by the
-// Worker into the bound bucket (multipart). Progress + cancel like the old path.
+// Preferred path is ONE-SHOT direct PUT (?action=direct, single XHR, ≤95MB):
+// the live runtime's R2Bucket has put but NO multipart methods, so multipart
+// (start/part/done, 8MB parts, up to 999MB) is kept only as a fallback for
+// runtimes where it exists. Progress + cancel on both paths.
 // Falls back to presigned PUT when the worker has no R2B binding yet.
 let r2BindCache = null; // null = unpinged, true/false = binding present or not
 async function r2BindingPing(){
@@ -634,6 +636,44 @@ async function r2BindingPing(){
   return r2BindCache;
 }
 async function r2BindingUpload(postId, i, blob, name, type, onFrac, cancelled){
+  try{
+    return await r2MultipartUpload(postId, i, blob, name, type, onFrac, cancelled);
+  }catch(e){
+    const size = (blob&&blob.size)||0;
+    if(size > 95*1024*1024) throw e; // too big for one-shot; surface the multipart error
+    return r2DirectUpload(postId, i, blob, name, type, onFrac, cancelled);
+  }
+}
+// One-shot binding upload: whole file in ONE same-origin POST, Worker B.put.
+// Works on the live runtime (no multipart methods needed). Progress via XHR.
+function r2DirectUpload(postId, i, blob, name, type, onFrac, cancelled){
+  const ctype = String(type||(blob&&blob.type)||"application/octet-stream");
+  const size = (blob&&blob.size)||0;
+  if(!(size > 0)) return Promise.reject(new Error("Empty file."));
+  if(size > 95*1024*1024) return Promise.reject(new Error("File too big for one-shot upload (max 95MB): "+String(name||"file")));
+  const q = "post="+encodeURIComponent(String(postId))+"&i="+encodeURIComponent(String(i))
+    +"&name="+encodeURIComponent(String(name||"file"))+"&type="+encodeURIComponent(ctype)+"&size="+size;
+  return new Promise((resolve, reject)=>{
+    const xhr = new XMLHttpRequest();
+    cancelled.abort = ()=>{ try{ xhr.abort(); }catch(e){} };
+    xhr.open("POST", location.origin+"/club-upload?action=direct&"+q);
+    xhr.upload.onprogress = e=>{ if(e.lengthComputable && onFrac){ try{ onFrac(e.loaded/e.total); }catch(err){} } };
+    xhr.onload = ()=>{
+      cancelled.abort = null;
+      let j = null; try{ j = JSON.parse(xhr.responseText); }catch(err){}
+      if(xhr.status >= 200 && xhr.status < 300 && j && j.ok && j.key){
+        const base = (r2Cfg()||{}).base || "";
+        if(!base){ reject(new Error("Set R2_PUBLIC_URL in stack-config to finish.")); return; }
+        if(onFrac){ try{ onFrac(1); }catch(err){} }
+        resolve(base+"/"+String(j.key).split("/").map(encodeURIComponent).join("/"));
+      }else reject(new Error("R2 direct upload failed ("+xhr.status+": "+((j&&j.error)||"unknown")+")."));
+    };
+    xhr.onerror = ()=>{ cancelled.abort = null; reject(new Error("Network error during R2 upload.")); };
+    xhr.onabort = ()=>{ cancelled.abort = null; reject(new Error("cancelled")); };
+    xhr.send(blob);
+  });
+}
+async function r2MultipartUpload(postId, i, blob, name, type, onFrac, cancelled){
   const ctype = String(type||(blob&&blob.type)||"application/octet-stream");
   const size = (blob&&blob.size)||0;
   if(!(size > 0)) throw new Error("Empty file.");

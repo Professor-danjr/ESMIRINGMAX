@@ -172,6 +172,23 @@ export default {
           await B.completeMultipartUpload(key, uploadId, sorted);
           return ju({ ok:true, key:key });
         }
+        if(action === "direct"){
+          const post = String(url.searchParams.get("post")||"");
+          const idx = String(url.searchParams.get("i")||"0");
+          const name = String(url.searchParams.get("name")||"file");
+          const type = String(url.searchParams.get("type")||"");
+          const size = parseInt(String(url.searchParams.get("size")||"0"), 10);
+          if(!/^[A-Za-z0-9]{1,64}$/.test(post)) return ju({ ok:false, error:"bad post" }, 400);
+          if(!/^\d{1,2}$/.test(idx) || (+idx) > 19) return ju({ ok:false, error:"bad index" }, 400);
+          if(!/^(image\/(jpeg|png|webp|gif)|video\/[a-z0-9.+-]+)$/i.test(type)) return ju({ ok:false, error:"bad type (photos + videos only)" }, 400);
+          if(!(size > 0) || size > 95*1024*1024) return ju({ ok:false, error:"bad size (direct max 95MB)" }, 400);
+          const buf = await request.arrayBuffer();
+          if(!buf || !buf.byteLength || buf.byteLength > 95*1024*1024) return ju({ ok:false, error:"bad file" }, 400);
+          const safe = name.toLowerCase().replace(/[^a-z0-9._-]+/g,"-").slice(-60) || "file";
+          const key = post+"/"+idx+"_"+Date.now().toString(36)+"_"+safe;
+          await B.put(key, buf, { httpMetadata: { contentType: type.toLowerCase() } });
+          return ju({ ok:true, key:key });
+        }
         if(action === "abort"){
           let body = null; try{ body = await request.json(); }catch(e){}
           try{ if(body&&body.uploadId&&body.key) await B.abortMultipartUpload(String(body.key), String(body.uploadId)); }catch(e){}
