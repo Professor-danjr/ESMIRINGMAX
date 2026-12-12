@@ -662,7 +662,21 @@ function md5hex(str){
         if (!/<!doctype|<html/i.test(txt)) {
           txt = '<!DOCTYPE html><html lang="tl"><head><meta charset="utf-8">' +
             '<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">' +
-            "<title>ESMIRINGMAX</title></head><body>\n" + txt + "\n</body></html>";
+            "<title>ESMIRINGMAX - Free Movies, Shows &amp; Vertical Shorts HD</title>" +
+            '<meta name="description" content="Manood ng FREE Vivamax Movies, Pinoy Shows at 9:16 Vertical Shorts HD. No subscription, watch anywhere.">' +
+            '<meta property="og:type" content="website">' +
+            '<meta property="og:site_name" content="ESMIRINGMAX">' +
+            '<meta property="og:title" content="ESMIRINGMAX - Free Movies, Shows &amp; Vertical Shorts HD">' +
+            '<meta property="og:description" content="Manood ng FREE Vivamax Movies, Pinoy Shows at 9:16 Vertical Shorts HD. No subscription, watch anywhere.">' +
+            '<meta property="og:image" content="https://user.uploads.dev/file/ae25156733e69e20668e0a62a89b8c16.png">' +
+            '<meta property="og:image:width" content="1086">' +
+            '<meta property="og:image:height" content="1448">' +
+            '<meta property="og:image:alt" content="ESMIRINGMAX - Free Movies">' +
+            '<meta name="twitter:card" content="summary_large_image">' +
+            '<meta name="twitter:title" content="ESMIRINGMAX - Free Movies, Shows &amp; Vertical Shorts HD">' +
+            '<meta name="twitter:description" content="Manood ng FREE Vivamax Movies, Pinoy Shows at 9:16 Vertical Shorts HD.">' +
+            '<meta name="twitter:image" content="https://user.uploads.dev/file/ae25156733e69e20668e0a62a89b8c16.png">' +
+            "</head><body>\n" + txt + "\n</body></html>";
         }
         return new Response(txt, { status: resp.status, headers: h });
       }
