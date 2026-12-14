@@ -1,5 +1,5 @@
 /* ESMIRINGMAX stack config — dev edits this one file. End users see nothing here. */
-window.ESM_BUILD = "V1-ESMI2026 \u2022 v123";
+window.ESM_BUILD = "V1-ESMI2026 \u2022 v124";
 window.ESM_STACK = {
   APP_NAME: "ESMIRINGMAX",
   GITHUB_REPO: "",               // e.g. "user/esmiringmax"
@@ -9,6 +9,7 @@ window.ESM_STACK = {
   R2_PUBLIC_URL: "https://pub-80e7ea55d46e45169a39f3b4fae4f304.r2.dev", // R2 public base for new Club uploads (empty = Supabase storage)
   LIVEKIT_URL: "",               // e.g. "wss://your-project.livekit.cloud"
   LIVEKIT_TOKEN_ENDPOINT: "",    // your token server, POST {room, identity} -> {token}
+  SITE_LAUNCH: "2026-01-01T00:00:00+08:00", // site runtime start (Asia/Manila). Edit to your real launch date.
   SINE_URL: "/sine/",  // partner site for the SineCenter gate card: internal "/path" or full https URL. Empty = card hidden.
   ADS: {
     // Paste any ad-network code snippets here (AdSense, Adsterra, Monetag...).
