@@ -237,6 +237,25 @@ function renderMainDoc(doc,path){
 }
 
 // ---------- Entry gate (choose-your-cinema cards on fresh open) ----------
+// ---------- Site runtime counter (Days/Hours/Minutes/Seconds, ticks every second) ----------
+function esmSiteStart(){ try{ const s=((window.ESM_STACK||{}).SITE_LAUNCH||"").trim(); if(s){ const d=new Date(s); if(isFinite(d)) return d; } }catch(e){} return new Date("2026-01-01T00:00:00+08:00"); }
+function esmUptimeText(){
+  const now=new Date(), start=esmSiteStart();
+  let ms=now-start; if(!(ms>0)) ms=0;
+  const d=Math.floor(ms/86400000); ms-=d*86400000;
+  const h=Math.floor(ms/3600000); ms-=h*3600000;
+  const mi=Math.floor(ms/60000); ms-=mi*60000;
+  const s=Math.floor(ms/1000);
+  const p2=n=>String(n).padStart(2,"0");
+  return d+" Days "+p2(h)+" Hours "+p2(mi)+" Minutes "+p2(s)+" Seconds";
+}
+function esmUptimeStop(){ try{ if(window.__esmUptimeTimer){ clearInterval(window.__esmUptimeTimer); window.__esmUptimeTimer=0; } }catch(e){} }
+function esmUptimeStart(){
+  esmUptimeStop();
+  const paint=()=>{ try{ const el=document.getElementById("esmUptime"); if(el) el.textContent=esmUptimeText(); }catch(e){} };
+  paint();
+  try{ window.__esmUptimeTimer=setInterval(paint,1000); }catch(e){}
+}
 function gateView(){ try{ return localStorage.getItem("esm_gate_view") || "grid"; }catch(e){ return "grid"; } }
 function gateViewSet(v){ try{ localStorage.setItem("esm_gate_view", v); }catch(e){} }
 function gateAgeDelegate(root){ if(!root || root.dataset.ageBound) return; root.dataset.ageBound = "1"; root.addEventListener("click", e => { const a = e.target && e.target.closest ? e.target.closest('a[href="#/club/"]') : null; if(a && window.ESM_Club && window.ESM_Club.gateEntry){ e.preventDefault(); window.ESM_Club.gateEntry(); return; } const k = e.target && e.target.closest ? e.target.closest('a[href="#/mnp/"]') : null; if(k && window.ESM_MNP && window.ESM_MNP.gateEntry){ e.preventDefault(); window.ESM_MNP.gateEntry(); return; } const m = e.target && e.target.closest ? e.target.closest('a[href="#/aim/"]') : null; if(m && window.ESM_AIM && window.ESM_AIM.gateEntry){ e.preventDefault(); window.ESM_AIM.gateEntry(); return; } const sb = e.target && e.target.closest ? e.target.closest('a[href="#/sbb/"]') : null; if(sb && window.ESM_SBB && window.ESM_SBB.gateEntry){ e.preventDefault(); window.ESM_SBB.gateEntry(); } }); }
@@ -285,13 +304,14 @@ function renderGate(){
     '<a class="esm-gate-card" href="#/aim/"><img src="'+(window.ESM_AIM?window.ESM_AIM.art:"")+'" alt="Eporner"><span>EPORNER</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/sbb/"><img src="'+(window.ESM_SBB?window.ESM_SBB.art:"")+'" alt="SarapBby"><span>SARAPBBY</span><small>Tap to enter &rsaquo;</small></a>'+
     '<a class="esm-gate-card" href="#/hdh/"><img src="'+(window.ESM_HDH?window.ESM_HDH.art:"")+'" alt="MoviesHDHub"><span>MOVIESHDHUB</span><small>Tap to enter &rsaquo;</small></a>'+
-    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p>'+(window.ESM_Ads?window.ESM_Ads.slot("bottom"):"")+'</div>';
+    (gv==="slider"?'</div><div class="esm-gate-dots" id="esmGateDots"></div>':"</div>")+'<p class="esm-gate-cred">Developed by Danilo Jr Esportuno<br>'+(window.ESM_BUILD||"")+'</p><p class="esm-uptime"><span class="esm-uptime-pill">🕒 Website Running: <b id="esmUptime">…</b></span></p>'+(window.ESM_Ads?window.ESM_Ads.slot("bottom"):"")+'</div>';
   try{ if(window.ESM_Ads){ ESM_Ads.activate(viewEl()); ESM_Ads.mountSticky(); } }catch(e){}
   try{ document.querySelectorAll(".esm-viewsw [data-gv]").forEach(btn => { if(btn.getAttribute("data-gv") === gv) btn.classList.add("on"); btn.onclick = () => { gateViewSet(btn.getAttribute("data-gv")); renderGate(); }; }); }catch(e){}
   gateAgeDelegate(document.querySelector(".esm-gate"));
   try{ ensureChatHead(); chatHeadBadge(); }catch(e){}
   try{ const gf=document.getElementById("esmGateSearch"); if(gf) gf.addEventListener("submit",e=>{ e.preventDefault(); const v=((document.getElementById("esmGateSearchIn")||{}).value||"").trim(); if(v) go("/search?q="+encodeURIComponent(v)); }); }catch(e){}
   if(gv !== "grid") gateCoverflow();
+  try{ esmUptimeStart(); }catch(e){}
   // 18+ gates (club/mnp) are delegated on the gate root above (covers grid + all slider clones)
 }
 
@@ -557,6 +577,7 @@ async function route(){
   const t=++navToken; const path=hashPath().split("?")[0]||"/"; const qs=hashPath().includes("?")?hashPath().slice(hashPath().indexOf("?")):"";
   // Homepage IS the card chooser: every visit to "/" (no query) shows the gate.
   if((path==="/"||path==="")&&!qs){ renderGate(); return; }
+  try{ esmUptimeStop(); }catch(e){}
   destroyHls(); window.scrollTo({top:0});
   setNav(path);
   // SineCenter (in-app Cineby clone)
